@@ -1,6 +1,6 @@
 {
   "name": "@editorjs/paragraph",
-  "version": "2.11.8",
+  "version": "2.11.9",
   "keywords": [
     "codex editor",
     "paragraph",
@@ -31,7 +31,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "npm run build && node test/run-tests.mjs"
   },
   "author": {
     "name": "CodeX",
@@ -39,6 +40,7 @@
   },
   "devDependencies": {
     "@editorjs/editorjs": "^2.29.1",
+    "puppeteer": "^26.0.0",
     "typescript": "^5.4.5",
     "vite": "^4.4.11",
     "vite-plugin-css-injected-by-js": "^3.3.0",

@@ -260,9 +260,71 @@ export default class Paragraph {
      */
     const fragment = makeFragment(data.text);
 
+    /**
+     * Find and handle trailing empty lines before appending.
+     * When merging, the incoming content should replace the trailing empty line
+     * (like native contenteditable behavior when joining at the end of the last line).
+     */
+    const lastChild = this._element.lastChild;
+
+    if (lastChild) {
+      const isEmptyDiv = lastChild.nodeType === Node.ELEMENT_NODE &&
+        (lastChild as HTMLElement).tagName === 'DIV' &&
+        this.isNodeVisuallyEmpty(lastChild as HTMLElement);
+
+      if (isEmptyDiv) {
+        this._element.insertBefore(fragment, lastChild);
+        this._element.removeChild(lastChild);
+        this._element.normalize();
+
+        return;
+      }
+
+      const hasTrailingBrThatCreatesEmptyLine = lastChild.nodeType === Node.ELEMENT_NODE &&
+        (lastChild as HTMLElement).tagName === 'BR' &&
+        lastChild.previousSibling &&
+        lastChild.previousSibling.nodeType === Node.ELEMENT_NODE &&
+        (lastChild.previousSibling as HTMLElement).tagName === 'BR';
+
+      if (hasTrailingBrThatCreatesEmptyLine) {
+        this._element.insertBefore(fragment, lastChild);
+        this._element.removeChild(lastChild);
+        this._element.normalize();
+
+        return;
+      }
+    }
+
     this._element.appendChild(fragment);
 
     this._element.normalize();
+  }
+
+  /**
+   * Check if a node is visually empty (only contains whitespace or a single br)
+   *
+   * @param {HTMLElement} node - The node to check
+   * @returns {boolean}
+   * @private
+   */
+  private isNodeVisuallyEmpty(node: HTMLElement): boolean {
+    const text = node.textContent || '';
+
+    if (text.trim() !== '') {
+      return false;
+    }
+
+    const childElements = Array.from(node.children);
+
+    if (childElements.length === 0) {
+      return true;
+    }
+
+    if (childElements.length === 1 && childElements[0].tagName === 'BR') {
+      return true;
+    }
+
+    return childElements.every((child) => this.isNodeVisuallyEmpty(child as HTMLElement));
   }
 
   /**
