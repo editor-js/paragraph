@@ -1,10 +1,16 @@
 (function(){"use strict";try{if(typeof document<"u"){var e=document.createElement("style");e.appendChild(document.createTextNode(".ce-paragraph{line-height:1.6em;outline:none}.ce-block:only-of-type .ce-paragraph[data-placeholder-active]:empty:before,.ce-block:only-of-type .ce-paragraph[data-placeholder-active][data-empty=true]:before{content:attr(data-placeholder-active)}.ce-paragraph p:first-of-type{margin-top:0}.ce-paragraph p:last-of-type{margin-bottom:0}")),document.head.appendChild(e)}}catch(a){console.error("vite-plugin-css-injected-by-js",a)}})();
-const a = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
-function l(r) {
-  const t = document.createElement("div");
-  t.innerHTML = r.trim();
-  const e = document.createDocumentFragment();
-  return e.append(...Array.from(t.childNodes)), e;
+const l = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
+function o(i) {
+  const e = document.createElement("div");
+  e.innerHTML = i.trim();
+  const t = document.createDocumentFragment();
+  return t.append(...Array.from(e.childNodes)), t;
+}
+function s(i) {
+  if ((i.textContent || "").trim() !== "")
+    return !1;
+  const t = Array.from(i.children);
+  return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((n) => s(n));
 }
 /**
  * Base Paragraph Block for the Editor.js.
@@ -14,7 +20,7 @@ function l(r) {
  * @copyright CodeX 2018
  * @license The MIT License (MIT)
  */
-class n {
+class a {
   /**
    * Default placeholder for Paragraph Tool
    *
@@ -33,11 +39,11 @@ class n {
    * @param {object} params.api - editor.js api
    * @param {boolean} readOnly - read only mode flag
    */
-  constructor({ data: t, config: e, api: i, readOnly: s }) {
-    this.api = i, this.readOnly = s, this._CSS = {
+  constructor({ data: e, config: t, api: n, readOnly: r }) {
+    this.api = n, this.readOnly = r, this._CSS = {
       block: this.api.styles.block,
       wrapper: "ce-paragraph"
-    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = e.placeholder ? e.placeholder : n.DEFAULT_PLACEHOLDER, this._data = t ?? {}, this._element = null, this._preserveBlank = e.preserveBlank ?? !1;
+    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : a.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
   }
   /**
    * Check if text content is empty and set empty string to inner html.
@@ -45,11 +51,11 @@ class n {
    *
    * @param {KeyboardEvent} e - key up event
    */
-  onKeyUp(t) {
-    if (t.code !== "Backspace" && t.code !== "Delete" || !this._element)
+  onKeyUp(e) {
+    if (e.code !== "Backspace" && e.code !== "Delete" || !this._element)
       return;
-    const { textContent: e } = this._element;
-    e === "" && (this._element.innerHTML = "");
+    const { textContent: t } = this._element;
+    t === "" && (this._element.innerHTML = "");
   }
   /**
    * Create Tool's view
@@ -58,8 +64,8 @@ class n {
    * @private
    */
   drawView() {
-    const t = document.createElement("DIV");
-    return t.classList.add(this._CSS.wrapper, this._CSS.block), t.contentEditable = "false", t.dataset.placeholderActive = this.api.i18n.t(this._placeholder), this._data.text && (t.innerHTML = this._data.text), this.readOnly || (t.contentEditable = "true", t.addEventListener("keyup", this.onKeyUp)), t;
+    const e = document.createElement("DIV");
+    return e.classList.add(this._CSS.wrapper, this._CSS.block), e.contentEditable = "false", e.dataset.placeholderActive = this.api.i18n.t(this._placeholder), this._data.text && (e.innerHTML = this._data.text), this.readOnly || (e.contentEditable = "true", e.addEventListener("keyup", this.onKeyUp)), e;
   }
   /**
    * Return Tool's view
@@ -76,12 +82,22 @@ class n {
    * @param {ParagraphData} data
    * @public
    */
-  merge(t) {
+  merge(e) {
     if (!this._element)
       return;
-    this._data.text += t.text;
-    const e = l(t.text);
-    this._element.appendChild(e), this._element.normalize();
+    this._data.text += e.text;
+    const t = o(e.text), n = this._element.lastChild;
+    if (n) {
+      if (n.nodeType === Node.ELEMENT_NODE && n.tagName === "DIV" && s(n)) {
+        this._element.insertBefore(t, n), this._element.removeChild(n), this._element.normalize();
+        return;
+      }
+      if (n.nodeType === Node.ELEMENT_NODE && n.tagName === "BR" && n.previousSibling && n.previousSibling.nodeType === Node.ELEMENT_NODE) {
+        this._element.insertBefore(t, n), this._element.removeChild(n), this._element.normalize();
+        return;
+      }
+    }
+    this._element.appendChild(t), this._element.normalize();
   }
   /**
    * Validate Paragraph block data:
@@ -91,8 +107,8 @@ class n {
    * @returns {boolean} false if saved data is not correct, otherwise true
    * @public
    */
-  validate(t) {
-    return !(t.text.trim() === "" && !this._preserveBlank);
+  validate(e) {
+    return !(e.text.trim() === "" && !this._preserveBlank);
   }
   /**
    * Extract Tool's data from the view
@@ -101,22 +117,25 @@ class n {
    * @returns {ParagraphData} - saved data
    * @public
    */
-  save(t) {
+  save(e) {
     return {
-      text: t.innerHTML
+      text: e.innerHTML
     };
   }
   /**
    * On paste callback fired from Editor.
    *
    * @param {HTMLPasteEvent} event - event with pasted data
+   * @returns {Promise<void>} resolves when the pasted content is rendered
    */
-  onPaste(t) {
-    const e = {
-      text: t.detail.data.innerHTML
+  onPaste(e) {
+    const t = {
+      text: e.detail.data.innerHTML
     };
-    this._data = e, window.requestAnimationFrame(() => {
-      this._element && (this._element.innerHTML = this._data.text || "");
+    return this._data = t, new Promise((n) => {
+      window.requestAnimationFrame(() => {
+        this._element && (this._element.innerHTML = this._data.text || ""), n();
+      });
     });
   }
   /**
@@ -168,11 +187,11 @@ class n {
    */
   static get toolbox() {
     return {
-      icon: a,
+      icon: l,
       title: "Text"
     };
   }
 }
 export {
-  n as default
+  a as default
 };

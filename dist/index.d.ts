@@ -155,8 +155,9 @@ export default class Paragraph {
      * On paste callback fired from Editor.
      *
      * @param {HTMLPasteEvent} event - event with pasted data
+     * @returns {Promise<void>} resolves when the pasted content is rendered
      */
-    onPaste(event: HTMLPasteEvent): void;
+    onPaste(event: HTMLPasteEvent): Promise<void>;
     /**
      * Enable Conversion Toolbar. Paragraph can be converted to/from other tools
      * @returns {ConversionConfig}

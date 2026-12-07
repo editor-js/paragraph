@@ -5,6 +5,7 @@ import './index.css';
 
 import { IconText } from '@codexteam/icons';
 import makeFragment from './utils/makeFragment';
+import isNodeVisuallyEmpty from './utils/isNodeVisuallyEmpty';
 
 import type {
   API,
@@ -259,6 +260,62 @@ export default class Paragraph {
      * (for example, shadow caret)
      */
     const fragment = makeFragment(data.text);
+
+    /**
+     * Find and handle trailing empty lines before appending.
+     * When merging, the incoming content should replace the trailing empty line
+     * (like native contenteditable behavior when joining at the end of the last line).
+     */
+    const lastChild = this._element.lastChild;
+
+    if (lastChild) {
+      /**
+       * Case 1: Trailing empty <div> (e.g., <div><br></div> or <div></div>)
+       * Example: <div>abc</div><div><br></div> + 'Next' -> <div>abc</div>Next
+       */
+      const isEmptyDiv = lastChild.nodeType === Node.ELEMENT_NODE &&
+        (lastChild as HTMLElement).tagName === 'DIV' &&
+        isNodeVisuallyEmpty(lastChild as HTMLElement);
+
+      if (isEmptyDiv) {
+        /**
+         * Use insertBefore + removeChild instead of innerHTML replacement
+         * to preserve existing node references (e.g., editor's shadow caret)
+         */
+        this._element.insertBefore(fragment, lastChild);
+        this._element.removeChild(lastChild);
+        this._element.normalize();
+
+        return;
+      }
+
+      /**
+       * Case 2: Trailing <br> after any element node
+       * A <br> after an element creates a visible empty line and should be replaced.
+       * Examples:
+       * - <div>abc</div><br> + 'Next' -> <div>abc</div>Next
+       * - abc<br><br> + 'Next' -> abc<br>Next
+       * Note: A single trailing <br> after text (abc<br>) renders no empty line, so we only
+       * replace when previousSibling is an element node.
+       */
+      const hasTrailingBrThatCreatesEmptyLine = lastChild.nodeType === Node.ELEMENT_NODE &&
+        (lastChild as HTMLElement).tagName === 'BR' &&
+        lastChild.previousSibling &&
+        lastChild.previousSibling.nodeType === Node.ELEMENT_NODE;
+
+      if (hasTrailingBrThatCreatesEmptyLine) {
+        this._element.insertBefore(fragment, lastChild);
+        this._element.removeChild(lastChild);
+        this._element.normalize();
+
+        return;
+      }
+    }
+
+    /**
+     * Default case: No trailing empty line, append normally
+     * Example: abc + 'Next' -> abcNext
+     */
 
     this._element.appendChild(fragment);
 

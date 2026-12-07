@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paragraph Merge Tests</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f5f5f5;
+    }
+    .test-result {
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 4px;
+    }
+    .test-result.pass {
+      background: #d4edda;
+      color: #155724;
+    }
+    .test-result.fail {
+      background: #f8d7da;
+      color: #721c24;
+    }
+    .test-container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #333;
+    }
+    .summary {
+      margin-top: 20px;
+      padding: 15px;
+      background: #e9ecef;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="test-container">
+    <h1>Paragraph Tool Merge Tests</h1>
+    <div id="results"></div>
+    <div id="summary" class="summary"></div>
+  </div>
+
+  <script type="module">
+    import Paragraph from '../dist/paragraph.mjs';
+
+    const resultsDiv = document.getElementById('results');
+    const summaryDiv = document.getElementById('summary');
+    let passCount = 0;
+    let failCount = 0;
+
+    function createMockApi() {
+      return {
+        styles: {
+          block: 'ce-block'
+        },
+        i18n: {
+          t: (key) => key
+        }
+      };
+    }
+
+    function reportTest(name, passed, actual, expected, details = '') {
+      const result = document.createElement('div');
+      result.className = `test-result ${passed ? 'pass' : 'fail'}`;
+      result.innerHTML = `
+        <strong>${passed ? '✓' : '✗'} ${name}</strong>
+        ${!passed ? `<br><small>Expected: ${expected}<br>Actual: ${actual}</small>` : ''}
+        ${details ? `<br><small>${details}</small>` : ''}
+      `;
+      resultsDiv.appendChild(result);
+
+      if (passed) {
+        passCount++;
+      } else {
+        failCount++;
+      }
+    }
+
+    function runTest(name, testFn) {
+      try {
+        testFn();
+      } catch (e) {
+        reportTest(name, false, e.message, 'No error', e.stack);
+      }
+    }
+
+    function hasEmptyElementBetween(element, text1, text2) {
+      const children = Array.from(element.childNodes);
+      let foundFirst = false;
+      let foundSecond = false;
+      let emptyBetween = false;
+
+      for (const child of children) {
+        const content = child.textContent || '';
+
+        if (!foundFirst && content.includes(text1)) {
+          foundFirst = true;
+          continue;
+        }
+
+        if (foundFirst && !foundSecond) {
+          if (content.includes(text2)) {
+            foundSecond = true;
+            break;
+          }
+
+          if (child.nodeType === Node.ELEMENT_NODE) {
+            const el = child;
+            if (el.tagName === 'DIV' && (content.trim() === '' || el.innerHTML === '<br>')) {
+              emptyBetween = true;
+            }
+            if (el.tagName === 'BR') {
+              emptyBetween = true;
+            }
+          }
+        }
+      }
+
+      return emptyBetween;
+    }
+
+    runTest('Merge with trailing <div><br></div>', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div><br></div><div>abc</div><div><br></div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next block' });
+
+      const innerHTML = element.innerHTML;
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Next');
+
+      document.body.removeChild(element);
+
+      reportTest(
+        'Merge with trailing <div><br></div>',
+        !hasEmptyDiv,
+        innerHTML,
+        'No empty element between "abc" and "Next block"',
+        hasEmptyDiv ? 'Found empty element between abc and Next' : 'No empty element found (correct)'
+      );
+    });
+
+    runTest('Merge with trailing <div></div>', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div>abc</div><div></div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next' });
+
+      const innerHTML = element.innerHTML;
+      const textContent = element.textContent;
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Next');
+
+      document.body.removeChild(element);
+
+      const passed = textContent.includes('abc') && textContent.includes('Next') && !hasEmptyDiv;
+      reportTest(
+        'Merge with trailing <div></div>',
+        passed,
+        innerHTML,
+        'Empty div replaced, abc and Next adjacent',
+        `Has empty between: ${hasEmptyDiv}`
+      );
+    });
+
+    runTest('Merge with trailing <br><br> (two br tags)', () => {
+      const paragraph = new Paragraph({
+        data: { text: 'abc<br><br>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next' });
+
+      const innerHTML = element.innerHTML;
+      const brCount = (innerHTML.match(/<br>/gi) || []).length;
+      const textContent = element.textContent;
+
+      document.body.removeChild(element);
+
+      const passed = textContent === 'abcNext' && brCount === 1;
+      reportTest(
+        'Merge with trailing <br><br>',
+        passed,
+        `${innerHTML} (${brCount} br tags)`,
+        'abc<br>Next (1 br remains)',
+        passed ? 'Second br replaced correctly' : 'Incorrect br handling'
+      );
+    });
+
+    runTest('Merge with single trailing <br>', () => {
+      const paragraph = new Paragraph({
+        data: { text: 'abc<br>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next' });
+
+      const innerHTML = element.innerHTML;
+      const textContent = element.textContent;
+
+      document.body.removeChild(element);
+
+      const passed = textContent === 'abcNext';
+      reportTest(
+        'Merge with single trailing <br>',
+        passed,
+        innerHTML,
+        'abcNext (single br may remain but no visual empty line)',
+        `Text: ${textContent}`
+      );
+    });
+
+    runTest('Merge with trailing <br> after block element', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div>abc</div><br>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next' });
+
+      const innerHTML = element.innerHTML;
+      const children = Array.from(element.childNodes);
+
+      let brBetweenAbcAndNext = false;
+      let foundAbc = false;
+      let foundNext = false;
+
+      for (const child of children) {
+        const content = child.textContent || '';
+
+        if (!foundAbc && content.includes('abc')) {
+          foundAbc = true;
+          continue;
+        }
+
+        if (foundAbc && !foundNext) {
+          if (content.includes('Next')) {
+            foundNext = true;
+            break;
+          }
+          if (child.nodeType === Node.ELEMENT_NODE && child.tagName === 'BR') {
+            brBetweenAbcAndNext = true;
+          }
+        }
+      }
+
+      document.body.removeChild(element);
+
+      reportTest(
+        'Merge with trailing <br> after block element',
+        !brBetweenAbcAndNext,
+        innerHTML,
+        'Trailing <br> after <div>abc</div> replaced, no <br> between abc and Next',
+        brBetweenAbcAndNext ? 'BR found between abc and Next (FAIL)' : 'No BR between abc and Next (PASS)'
+      );
+    });
+
+    runTest('Merge plain text without breaks', () => {
+      const paragraph = new Paragraph({
+        data: { text: 'abc' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next' });
+
+      const textContent = element.textContent;
+
+      document.body.removeChild(element);
+
+      const passed = textContent === 'abcNext';
+      reportTest(
+        'Merge plain text without breaks',
+        passed,
+        textContent,
+        'abcNext'
+      );
+    });
+
+    runTest('Merge with empty incoming data', () => {
+      const paragraph = new Paragraph({
+        data: { text: 'abc' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      const beforeHTML = element.innerHTML;
+      paragraph.merge({ text: '' });
+      const afterHTML = element.innerHTML;
+
+      const textContent = element.textContent;
+
+      document.body.removeChild(element);
+
+      const passed = textContent === 'abc' && beforeHTML === afterHTML;
+      reportTest(
+        'Merge with empty incoming data',
+        passed,
+        textContent,
+        'abc (unchanged)'
+      );
+    });
+
+    runTest('Merge with HTML (inline formatting) in incoming data', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div>abc</div><div><br></div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: '<b>Bold text</b>' });
+
+      const innerHTML = element.innerHTML;
+      const hasBoldTag = innerHTML.includes('<b>Bold text</b>');
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Bold');
+
+      document.body.removeChild(element);
+
+      const passed = hasBoldTag && !hasEmptyDiv;
+      reportTest(
+        'Merge with HTML formatting',
+        passed,
+        innerHTML,
+        'HTML formatting preserved AND trailing empty line replaced',
+        hasBoldTag ? 'Bold tag present' : 'Bold tag missing'
+      );
+    });
+
+    runTest('Merge with nested wrappers', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div><div>abc</div></div><div><br></div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next' });
+
+      const textContent = element.textContent;
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Next');
+
+      document.body.removeChild(element);
+
+      const passed = textContent.includes('abc') && textContent.includes('Next') && !hasEmptyDiv;
+      reportTest(
+        'Merge with nested wrappers',
+        passed,
+        element.innerHTML,
+        'Nested wrappers handled, trailing empty line replaced',
+        `Has empty between: ${hasEmptyDiv}`
+      );
+    });
+
+    runTest('Shadow caret preservation (no trailing empty)', () => {
+      const paragraph = new Paragraph({
+        data: { text: 'abc' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      const shadowCaret = document.createElement('span');
+      shadowCaret.id = 'shadow-caret-test';
+      shadowCaret.textContent = '';
+      element.appendChild(shadowCaret);
+
+      const shadowCaretBefore = element.querySelector('#shadow-caret-test');
+
+      paragraph.merge({ text: 'Next' });
+
+      const shadowCaretAfter = element.querySelector('#shadow-caret-test');
+
+      document.body.removeChild(element);
+
+      const passed = shadowCaretBefore === shadowCaretAfter && shadowCaretAfter !== null;
+      reportTest(
+        'Shadow caret preservation (no trailing empty)',
+        passed,
+        shadowCaretAfter ? 'Preserved' : 'Lost',
+        'Preserved'
+      );
+    });
+
+    runTest('Shadow caret preservation (with trailing empty line)', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div>abc</div><div><br></div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      const shadowCaret = document.createElement('span');
+      shadowCaret.id = 'shadow-caret-test-2';
+      shadowCaret.textContent = '';
+      const firstDiv = element.querySelector('div');
+      if (firstDiv) {
+        firstDiv.appendChild(shadowCaret);
+      }
+
+      const shadowCaretBefore = element.querySelector('#shadow-caret-test-2');
+
+      paragraph.merge({ text: 'Next' });
+
+      const shadowCaretAfter = element.querySelector('#shadow-caret-test-2');
+
+      document.body.removeChild(element);
+
+      const passed = shadowCaretBefore === shadowCaretAfter && shadowCaretAfter !== null;
+      reportTest(
+        'Shadow caret preservation (with trailing empty line)',
+        passed,
+        shadowCaretAfter ? 'Preserved' : 'Lost',
+        'Preserved',
+        'Shadow caret in first div should be preserved when trailing empty line is replaced'
+      );
+    });
+
+    setTimeout(() => {
+      summaryDiv.innerHTML = `
+        <div>Total Tests: ${passCount + failCount}</div>
+        <div style="color: #155724;">Passed: ${passCount}</div>
+        ${failCount > 0 ? `<div style="color: #721c24;">Failed: ${failCount}</div>` : ''}
+      `;
+
+      if (failCount === 0) {
+        console.log('✓ All tests passed!');
+      } else {
+        console.error(`✗ ${failCount} test(s) failed`);
+      }
+    }, 100);
+  </script>
+</body>
+</html>
