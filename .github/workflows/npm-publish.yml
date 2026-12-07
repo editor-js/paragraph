@@ -12,5 +12,7 @@ permissions:
 jobs:
   publish-and-notify:
     uses: codex-team/github-workflows/.github/workflows/npm-publish-and-notify-reusable.yml@v2
+    with:
+      dist_tag: latest
     secrets:
       CODEX_BOT_NOTIFY_EDITORJS_PUBLIC_CHAT: ${{ secrets.CODEX_BOT_NOTIFY_EDITORJS_PUBLIC_CHAT }}
