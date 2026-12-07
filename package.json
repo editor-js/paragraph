@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@editorjs/editorjs": "^2.29.1",
-    "puppeteer": "^26.0.0",
+    "puppeteer": "24.15.0",
     "typescript": "^5.4.5",
     "vite": "^4.4.11",
     "vite-plugin-css-injected-by-js": "^3.3.0",

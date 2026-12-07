@@ -86,7 +86,7 @@ class r {
         this._element.insertBefore(i, t), this._element.removeChild(t), this._element.normalize();
         return;
       }
-      if (t.nodeType === Node.ELEMENT_NODE && t.tagName === "BR" && t.previousSibling && t.previousSibling.nodeType === Node.ELEMENT_NODE && t.previousSibling.tagName === "BR") {
+      if (t.nodeType === Node.ELEMENT_NODE && t.tagName === "BR" && t.previousSibling && t.previousSibling.nodeType === Node.ELEMENT_NODE) {
         this._element.insertBefore(i, t), this._element.removeChild(t), this._element.normalize();
         return;
       }

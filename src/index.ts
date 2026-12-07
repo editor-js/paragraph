@@ -283,8 +283,7 @@ export default class Paragraph {
       const hasTrailingBrThatCreatesEmptyLine = lastChild.nodeType === Node.ELEMENT_NODE &&
         (lastChild as HTMLElement).tagName === 'BR' &&
         lastChild.previousSibling &&
-        lastChild.previousSibling.nodeType === Node.ELEMENT_NODE &&
-        (lastChild.previousSibling as HTMLElement).tagName === 'BR';
+        lastChild.previousSibling.nodeType === Node.ELEMENT_NODE;
 
       if (hasTrailingBrThatCreatesEmptyLine) {
         this._element.insertBefore(fragment, lastChild);

@@ -84,18 +84,47 @@
       }
     }
 
-    function normalizeHtml(html) {
-      const temp = document.createElement('div');
-      temp.innerHTML = html;
-      return temp.innerHTML;
-    }
-
     function runTest(name, testFn) {
       try {
         testFn();
       } catch (e) {
         reportTest(name, false, e.message, 'No error', e.stack);
       }
+    }
+
+    function hasEmptyElementBetween(element, text1, text2) {
+      const children = Array.from(element.childNodes);
+      let foundFirst = false;
+      let foundSecond = false;
+      let emptyBetween = false;
+
+      for (const child of children) {
+        const content = child.textContent || '';
+
+        if (!foundFirst && content.includes(text1)) {
+          foundFirst = true;
+          continue;
+        }
+
+        if (foundFirst && !foundSecond) {
+          if (content.includes(text2)) {
+            foundSecond = true;
+            break;
+          }
+
+          if (child.nodeType === Node.ELEMENT_NODE) {
+            const el = child;
+            if (el.tagName === 'DIV' && (content.trim() === '' || el.innerHTML === '<br>')) {
+              emptyBetween = true;
+            }
+            if (el.tagName === 'BR') {
+              emptyBetween = true;
+            }
+          }
+        }
+      }
+
+      return emptyBetween;
     }
 
     runTest('Merge with trailing <div><br></div>', () => {
@@ -112,17 +141,16 @@
       paragraph.merge({ text: 'Next block' });
 
       const innerHTML = element.innerHTML;
-      const hasTrailingEmptyDiv = /<div><br><\/div>\s*Next block/.test(innerHTML) ||
-                                   innerHTML.endsWith('<div><br></div>');
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Next');
 
       document.body.removeChild(element);
 
       reportTest(
         'Merge with trailing <div><br></div>',
-        !hasTrailingEmptyDiv,
+        !hasEmptyDiv,
         innerHTML,
-        'Should not have empty div before "Next block"',
-        hasTrailingEmptyDiv ? 'Trailing empty div was not replaced' : 'Trailing empty div was replaced correctly'
+        'No empty element between "abc" and "Next block"',
+        hasEmptyDiv ? 'Found empty element between abc and Next' : 'No empty element found (correct)'
       );
     });
 
@@ -141,16 +169,17 @@
 
       const innerHTML = element.innerHTML;
       const textContent = element.textContent;
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Next');
 
       document.body.removeChild(element);
 
-      const passed = textContent.includes('abc') && textContent.includes('Next');
+      const passed = textContent.includes('abc') && textContent.includes('Next') && !hasEmptyDiv;
       reportTest(
         'Merge with trailing <div></div>',
         passed,
         innerHTML,
-        'Should merge correctly with empty div',
-        `Text content: ${textContent}`
+        'Empty div replaced, abc and Next adjacent',
+        `Has empty between: ${hasEmptyDiv}`
       );
     });
 
@@ -165,22 +194,21 @@
       const element = paragraph.render();
       document.body.appendChild(element);
 
-      const initialBrCount = element.querySelectorAll('br').length;
-
       paragraph.merge({ text: 'Next' });
 
       const innerHTML = element.innerHTML;
+      const brCount = (innerHTML.match(/<br>/gi) || []).length;
       const textContent = element.textContent;
 
       document.body.removeChild(element);
 
-      const passed = textContent.includes('abc') && textContent.includes('Next');
+      const passed = textContent === 'abcNext' && brCount === 1;
       reportTest(
         'Merge with trailing <br><br>',
         passed,
-        innerHTML,
-        'Should replace trailing empty line created by second <br>',
-        `Text: ${textContent}, Initial BR count: ${initialBrCount}`
+        `${innerHTML} (${brCount} br tags)`,
+        'abc<br>Next (1 br remains)',
+        passed ? 'Second br replaced correctly' : 'Incorrect br handling'
       );
     });
 
@@ -202,13 +230,63 @@
 
       document.body.removeChild(element);
 
-      const passed = textContent.includes('abc') && textContent.includes('Next');
+      const passed = textContent === 'abcNext';
       reportTest(
         'Merge with single trailing <br>',
         passed,
         innerHTML,
-        'Should append correctly (single br does not create empty line)',
+        'abcNext (single br may remain but no visual empty line)',
         `Text: ${textContent}`
+      );
+    });
+
+    runTest('Merge with trailing <br> after block element', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div>abc</div><br>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      paragraph.merge({ text: 'Next' });
+
+      const innerHTML = element.innerHTML;
+      const children = Array.from(element.childNodes);
+
+      let brBetweenAbcAndNext = false;
+      let foundAbc = false;
+      let foundNext = false;
+
+      for (const child of children) {
+        const content = child.textContent || '';
+
+        if (!foundAbc && content.includes('abc')) {
+          foundAbc = true;
+          continue;
+        }
+
+        if (foundAbc && !foundNext) {
+          if (content.includes('Next')) {
+            foundNext = true;
+            break;
+          }
+          if (child.nodeType === Node.ELEMENT_NODE && child.tagName === 'BR') {
+            brBetweenAbcAndNext = true;
+          }
+        }
+      }
+
+      document.body.removeChild(element);
+
+      reportTest(
+        'Merge with trailing <br> after block element',
+        !brBetweenAbcAndNext,
+        innerHTML,
+        'Trailing <br> after <div>abc</div> replaced, no <br> between abc and Next',
+        brBetweenAbcAndNext ? 'BR found between abc and Next (FAIL)' : 'No BR between abc and Next (PASS)'
       );
     });
 
@@ -249,18 +327,20 @@
       const element = paragraph.render();
       document.body.appendChild(element);
 
+      const beforeHTML = element.innerHTML;
       paragraph.merge({ text: '' });
+      const afterHTML = element.innerHTML;
 
       const textContent = element.textContent;
 
       document.body.removeChild(element);
 
-      const passed = textContent === 'abc';
+      const passed = textContent === 'abc' && beforeHTML === afterHTML;
       reportTest(
         'Merge with empty incoming data',
         passed,
         textContent,
-        'abc'
+        'abc (unchanged)'
       );
     });
 
@@ -279,15 +359,17 @@
 
       const innerHTML = element.innerHTML;
       const hasBoldTag = innerHTML.includes('<b>Bold text</b>');
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Bold');
 
       document.body.removeChild(element);
 
+      const passed = hasBoldTag && !hasEmptyDiv;
       reportTest(
         'Merge with HTML formatting',
-        hasBoldTag,
+        passed,
         innerHTML,
-        'Should preserve HTML formatting',
-        hasBoldTag ? 'HTML formatting preserved' : 'HTML formatting lost'
+        'HTML formatting preserved AND trailing empty line replaced',
+        hasBoldTag ? 'Bold tag present' : 'Bold tag missing'
       );
     });
 
@@ -305,20 +387,21 @@
       paragraph.merge({ text: 'Next' });
 
       const textContent = element.textContent;
+      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Next');
 
       document.body.removeChild(element);
 
-      const passed = textContent.includes('abc') && textContent.includes('Next');
+      const passed = textContent.includes('abc') && textContent.includes('Next') && !hasEmptyDiv;
       reportTest(
         'Merge with nested wrappers',
         passed,
         element.innerHTML,
-        'Should handle nested wrappers correctly',
-        `Text: ${textContent}`
+        'Nested wrappers handled, trailing empty line replaced',
+        `Has empty between: ${hasEmptyDiv}`
       );
     });
 
-    runTest('Shadow caret preservation (regression test)', () => {
+    runTest('Shadow caret preservation (no trailing empty)', () => {
       const paragraph = new Paragraph({
         data: { text: 'abc' },
         config: {},
@@ -344,11 +427,47 @@
 
       const passed = shadowCaretBefore === shadowCaretAfter && shadowCaretAfter !== null;
       reportTest(
-        'Shadow caret preservation',
+        'Shadow caret preservation (no trailing empty)',
+        passed,
+        shadowCaretAfter ? 'Preserved' : 'Lost',
+        'Preserved'
+      );
+    });
+
+    runTest('Shadow caret preservation (with trailing empty line)', () => {
+      const paragraph = new Paragraph({
+        data: { text: '<div>abc</div><div><br></div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      const shadowCaret = document.createElement('span');
+      shadowCaret.id = 'shadow-caret-test-2';
+      shadowCaret.textContent = '';
+      const firstDiv = element.querySelector('div');
+      if (firstDiv) {
+        firstDiv.appendChild(shadowCaret);
+      }
+
+      const shadowCaretBefore = element.querySelector('#shadow-caret-test-2');
+
+      paragraph.merge({ text: 'Next' });
+
+      const shadowCaretAfter = element.querySelector('#shadow-caret-test-2');
+
+      document.body.removeChild(element);
+
+      const passed = shadowCaretBefore === shadowCaretAfter && shadowCaretAfter !== null;
+      reportTest(
+        'Shadow caret preservation (with trailing empty line)',
         passed,
         shadowCaretAfter ? 'Preserved' : 'Lost',
         'Preserved',
-        'Ensures appendChild preserves existing node references'
+        'Shadow caret in first div should be preserved when trailing empty line is replaced'
       );
     });
 
