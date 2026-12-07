@@ -5,6 +5,7 @@ import './index.css';
 
 import { IconText } from '@codexteam/icons';
 import makeFragment from './utils/makeFragment';
+import isNodeVisuallyEmpty from './utils/isNodeVisuallyEmpty';
 
 import type {
   API,
@@ -268,11 +269,19 @@ export default class Paragraph {
     const lastChild = this._element.lastChild;
 
     if (lastChild) {
+      /**
+       * Case 1: Trailing empty <div> (e.g., <div><br></div> or <div></div>)
+       * Example: <div>abc</div><div><br></div> + 'Next' -> <div>abc</div>Next
+       */
       const isEmptyDiv = lastChild.nodeType === Node.ELEMENT_NODE &&
         (lastChild as HTMLElement).tagName === 'DIV' &&
-        this.isNodeVisuallyEmpty(lastChild as HTMLElement);
+        isNodeVisuallyEmpty(lastChild as HTMLElement);
 
       if (isEmptyDiv) {
+        /**
+         * Use insertBefore + removeChild instead of innerHTML replacement
+         * to preserve existing node references (e.g., editor's shadow caret)
+         */
         this._element.insertBefore(fragment, lastChild);
         this._element.removeChild(lastChild);
         this._element.normalize();
@@ -280,6 +289,15 @@ export default class Paragraph {
         return;
       }
 
+      /**
+       * Case 2: Trailing <br> after any element node
+       * A <br> after an element creates a visible empty line and should be replaced.
+       * Examples:
+       * - <div>abc</div><br> + 'Next' -> <div>abc</div>Next
+       * - abc<br><br> + 'Next' -> abc<br>Next
+       * Note: A single trailing <br> after text (abc<br>) renders no empty line, so we only
+       * replace when previousSibling is an element node.
+       */
       const hasTrailingBrThatCreatesEmptyLine = lastChild.nodeType === Node.ELEMENT_NODE &&
         (lastChild as HTMLElement).tagName === 'BR' &&
         lastChild.previousSibling &&
@@ -294,36 +312,14 @@ export default class Paragraph {
       }
     }
 
+    /**
+     * Default case: No trailing empty line, append normally
+     * Example: abc + 'Next' -> abcNext
+     */
+
     this._element.appendChild(fragment);
 
     this._element.normalize();
-  }
-
-  /**
-   * Check if a node is visually empty (only contains whitespace or a single br)
-   *
-   * @param {HTMLElement} node - The node to check
-   * @returns {boolean}
-   * @private
-   */
-  private isNodeVisuallyEmpty(node: HTMLElement): boolean {
-    const text = node.textContent || '';
-
-    if (text.trim() !== '') {
-      return false;
-    }
-
-    const childElements = Array.from(node.children);
-
-    if (childElements.length === 0) {
-      return true;
-    }
-
-    if (childElements.length === 1 && childElements[0].tagName === 'BR') {
-      return true;
-    }
-
-    return childElements.every((child) => this.isNodeVisuallyEmpty(child as HTMLElement));
   }
 
   /**

@@ -1,10 +1,16 @@
 (function(){"use strict";try{if(typeof document<"u"){var e=document.createElement("style");e.appendChild(document.createTextNode(".ce-paragraph{line-height:1.6em;outline:none}.ce-block:only-of-type .ce-paragraph[data-placeholder-active]:empty:before,.ce-block:only-of-type .ce-paragraph[data-placeholder-active][data-empty=true]:before{content:attr(data-placeholder-active)}.ce-paragraph p:first-of-type{margin-top:0}.ce-paragraph p:last-of-type{margin-bottom:0}")),document.head.appendChild(e)}}catch(a){console.error("vite-plugin-css-injected-by-js",a)}})();
-const a = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
-function l(s) {
+const l = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
+function o(i) {
   const e = document.createElement("div");
-  e.innerHTML = s.trim();
-  const i = document.createDocumentFragment();
-  return i.append(...Array.from(e.childNodes)), i;
+  e.innerHTML = i.trim();
+  const t = document.createDocumentFragment();
+  return t.append(...Array.from(e.childNodes)), t;
+}
+function s(i) {
+  if ((i.textContent || "").trim() !== "")
+    return !1;
+  const t = Array.from(i.children);
+  return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((n) => s(n));
 }
 /**
  * Base Paragraph Block for the Editor.js.
@@ -14,7 +20,7 @@ function l(s) {
  * @copyright CodeX 2018
  * @license The MIT License (MIT)
  */
-class r {
+class a {
   /**
    * Default placeholder for Paragraph Tool
    *
@@ -33,11 +39,11 @@ class r {
    * @param {object} params.api - editor.js api
    * @param {boolean} readOnly - read only mode flag
    */
-  constructor({ data: e, config: i, api: t, readOnly: n }) {
-    this.api = t, this.readOnly = n, this._CSS = {
+  constructor({ data: e, config: t, api: n, readOnly: r }) {
+    this.api = n, this.readOnly = r, this._CSS = {
       block: this.api.styles.block,
       wrapper: "ce-paragraph"
-    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = i.placeholder ? i.placeholder : r.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = i.preserveBlank ?? !1;
+    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : a.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
   }
   /**
    * Check if text content is empty and set empty string to inner html.
@@ -48,8 +54,8 @@ class r {
   onKeyUp(e) {
     if (e.code !== "Backspace" && e.code !== "Delete" || !this._element)
       return;
-    const { textContent: i } = this._element;
-    i === "" && (this._element.innerHTML = "");
+    const { textContent: t } = this._element;
+    t === "" && (this._element.innerHTML = "");
   }
   /**
    * Create Tool's view
@@ -80,31 +86,18 @@ class r {
     if (!this._element)
       return;
     this._data.text += e.text;
-    const i = l(e.text), t = this._element.lastChild;
-    if (t) {
-      if (t.nodeType === Node.ELEMENT_NODE && t.tagName === "DIV" && this.isNodeVisuallyEmpty(t)) {
-        this._element.insertBefore(i, t), this._element.removeChild(t), this._element.normalize();
+    const t = o(e.text), n = this._element.lastChild;
+    if (n) {
+      if (n.nodeType === Node.ELEMENT_NODE && n.tagName === "DIV" && s(n)) {
+        this._element.insertBefore(t, n), this._element.removeChild(n), this._element.normalize();
         return;
       }
-      if (t.nodeType === Node.ELEMENT_NODE && t.tagName === "BR" && t.previousSibling && t.previousSibling.nodeType === Node.ELEMENT_NODE) {
-        this._element.insertBefore(i, t), this._element.removeChild(t), this._element.normalize();
+      if (n.nodeType === Node.ELEMENT_NODE && n.tagName === "BR" && n.previousSibling && n.previousSibling.nodeType === Node.ELEMENT_NODE) {
+        this._element.insertBefore(t, n), this._element.removeChild(n), this._element.normalize();
         return;
       }
     }
-    this._element.appendChild(i), this._element.normalize();
-  }
-  /**
-   * Check if a node is visually empty (only contains whitespace or a single br)
-   *
-   * @param {HTMLElement} node - The node to check
-   * @returns {boolean}
-   * @private
-   */
-  isNodeVisuallyEmpty(e) {
-    if ((e.textContent || "").trim() !== "")
-      return !1;
-    const t = Array.from(e.children);
-    return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((n) => this.isNodeVisuallyEmpty(n));
+    this._element.appendChild(t), this._element.normalize();
   }
   /**
    * Validate Paragraph block data:
@@ -136,12 +129,12 @@ class r {
    * @returns {Promise<void>} resolves when the pasted content is rendered
    */
   onPaste(e) {
-    const i = {
+    const t = {
       text: e.detail.data.innerHTML
     };
-    return this._data = i, new Promise((t) => {
+    return this._data = t, new Promise((n) => {
       window.requestAnimationFrame(() => {
-        this._element && (this._element.innerHTML = this._data.text || ""), t();
+        this._element && (this._element.innerHTML = this._data.text || ""), n();
       });
     });
   }
@@ -194,11 +187,11 @@ class r {
    */
   static get toolbox() {
     return {
-      icon: a,
+      icon: l,
       title: "Text"
     };
   }
 }
 export {
-  r as default
+  a as default
 };

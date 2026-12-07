@@ -135,14 +135,6 @@ export default class Paragraph {
      */
     merge(data: ParagraphData): void;
     /**
-     * Check if a node is visually empty (only contains whitespace or a single br)
-     *
-     * @param {HTMLElement} node - The node to check
-     * @returns {boolean}
-     * @private
-     */
-    private isNodeVisuallyEmpty;
-    /**
      * Validate Paragraph block data:
      * - check for emptiness
      *
