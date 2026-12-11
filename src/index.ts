@@ -262,24 +262,6 @@ export default class Paragraph {
     const fragment = makeFragment(data.text);
 
     /**
-     * Remove trailing visually-empty <div>s so merge joins the last real line
-     * (like native contenteditable behavior when joining at the end of the last line).
-     * Example: <div>abc</div><div><br></div> + 'Next' -> <div>abcNext</div>
-     */
-    while (this._element.lastChild) {
-      const trailing = this._element.lastChild;
-      const isEmptyDiv = trailing.nodeType === Node.ELEMENT_NODE &&
-        (trailing as HTMLElement).tagName === 'DIV' &&
-        isNodeVisuallyEmpty(trailing as HTMLElement);
-
-      if (!isEmptyDiv) {
-        break;
-      }
-
-      this._element.removeChild(trailing);
-    }
-
-    /**
      * Remove a lone trailing <br> after an element node.
      * A <br> after an element creates a visible empty line and should be replaced.
      * Examples:
@@ -305,6 +287,11 @@ export default class Paragraph {
      * - <div>abc</div><div>def</div> + 'Next' -> <div>abc</div><div>defNext</div>
      * - abc<div>def</div> + 'Next' -> abc<div>defNext</div>
      * - plain "abc" + 'Next' -> abcNext (root append, same as before)
+     *
+     * If that last line is visually empty (e.g. <div><br></div>), clear its placeholder
+     * content and append into the same line instead of removing the line:
+     * - <div><br></div><div>abc</div><div><br></div> + 'Next' ->
+     *   <div><br></div><div>abc</div><div>Next</div>
      */
     let appendTarget: HTMLElement = this._element;
 
@@ -312,6 +299,12 @@ export default class Paragraph {
       appendTarget.lastChild.nodeType === Node.ELEMENT_NODE &&
       (appendTarget.lastChild as HTMLElement).tagName === 'DIV') {
       appendTarget = appendTarget.lastChild as HTMLElement;
+    }
+
+    if (isNodeVisuallyEmpty(appendTarget)) {
+      while (appendTarget.firstChild) {
+        appendTarget.removeChild(appendTarget.firstChild);
+      }
     }
 
     appendTarget.appendChild(fragment);

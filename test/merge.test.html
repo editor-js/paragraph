@@ -184,17 +184,31 @@
       );
     });
 
-    runTest('Merge with trailing visually-empty line into last real line', () => {
+    runTest('Merge into trailing visually-empty last line (P13)', () => {
       const { innerHTML } = mergeAndInspect(
         '<div><br></div><div>abc</div><div><br></div>',
         'Next block'
       );
 
       reportTest(
-        'Merge with trailing visually-empty line into last real line',
-        innerHTML === '<div><br></div><div>abcNext block</div>',
+        'Merge into trailing visually-empty last line (P13)',
+        innerHTML === '<div><br></div><div>abc</div><div>Next block</div>',
         innerHTML,
-        '<div><br></div><div>abcNext block</div>'
+        '<div><br></div><div>abc</div><div>Next block</div>'
+      );
+    });
+
+    runTest('Merge into nested trailing visually-empty last line', () => {
+      const { innerHTML } = mergeAndInspect(
+        '<div><div>abc</div><div><br></div></div>',
+        'Next block'
+      );
+
+      reportTest(
+        'Merge into nested trailing visually-empty last line',
+        innerHTML === '<div><div>abc</div><div>Next block</div></div>',
+        innerHTML,
+        '<div><div>abc</div><div>Next block</div></div>'
       );
     });
 
@@ -211,42 +225,28 @@
     });
 
     runTest('Merge with trailing <div><br></div>', () => {
-      const paragraph = new Paragraph({
-        data: { text: '<div><br></div><div>abc</div><div><br></div>' },
-        config: {},
-        api: createMockApi(),
-        readOnly: false
-      });
+      const { innerHTML } = mergeAndInspect(
+        '<div><br></div><div>abc</div><div><br></div>',
+        'Next block'
+      );
 
-      const element = paragraph.render();
-      document.body.appendChild(element);
-
-      paragraph.merge({ text: 'Next block' });
-
-      const innerHTML = element.innerHTML;
-      const hasEmptyDiv = hasEmptyElementBetween(element, 'abc', 'Next');
-
-      document.body.removeChild(element);
-
-      const passed = !hasEmptyDiv && innerHTML === '<div><br></div><div>abcNext block</div>';
       reportTest(
         'Merge with trailing <div><br></div>',
-        passed,
+        innerHTML === '<div><br></div><div>abc</div><div>Next block</div>',
         innerHTML,
-        '<div><br></div><div>abcNext block</div>',
-        hasEmptyDiv ? 'Found empty element between abc and Next' : 'No empty element found (correct)'
+        '<div><br></div><div>abc</div><div>Next block</div>'
       );
     });
 
     runTest('Merge with trailing <div></div>', () => {
       const { innerHTML, textContent } = mergeAndInspect('<div>abc</div><div></div>', 'Next');
 
-      const passed = textContent === 'abcNext' && innerHTML === '<div>abcNext</div>';
+      const passed = textContent === 'abcNext' && innerHTML === '<div>abc</div><div>Next</div>';
       reportTest(
         'Merge with trailing <div></div>',
         passed,
         innerHTML,
-        '<div>abcNext</div>'
+        '<div>abc</div><div>Next</div>'
       );
     });
 
@@ -319,12 +319,12 @@
     runTest('Merge with HTML (inline formatting) in incoming data', () => {
       const { innerHTML } = mergeAndInspect('<div>abc</div><div><br></div>', '<b>Bold text</b>');
 
-      const passed = innerHTML === '<div>abc<b>Bold text</b></div>';
+      const passed = innerHTML === '<div>abc</div><div><b>Bold text</b></div>';
       reportTest(
         'Merge with HTML formatting',
         passed,
         innerHTML,
-        '<div>abc<b>Bold text</b></div>'
+        '<div>abc</div><div><b>Bold text</b></div>'
       );
     });
 
@@ -334,12 +334,13 @@
         'Next'
       );
 
-      const passed = textContent === 'abcNext' && innerHTML === '<div><div>abcNext</div></div>';
+      const passed = textContent === 'abcNext' &&
+        innerHTML === '<div><div>abc</div></div><div>Next</div>';
       reportTest(
         'Merge with nested wrappers',
         passed,
         innerHTML,
-        '<div><div>abcNext</div></div>'
+        '<div><div>abc</div></div><div>Next</div>'
       );
     });
 
