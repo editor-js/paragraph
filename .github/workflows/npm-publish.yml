@@ -5,14 +5,9 @@ on:
     branches:
       - master
 
-permissions:
-  contents: read
-  id-token: write
-
 jobs:
   publish-and-notify:
-    uses: codex-team/github-workflows/.github/workflows/npm-publish-and-notify-reusable.yml@v2
-    with:
-      dist_tag: latest
+    uses: codex-team/github-workflows/.github/workflows/npm-publish-and-notify-reusable.yml@main
     secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       CODEX_BOT_NOTIFY_EDITORJS_PUBLIC_CHAT: ${{ secrets.CODEX_BOT_NOTIFY_EDITORJS_PUBLIC_CHAT }}
