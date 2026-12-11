@@ -262,62 +262,59 @@ export default class Paragraph {
     const fragment = makeFragment(data.text);
 
     /**
-     * Find and handle trailing empty lines before appending.
-     * When merging, the incoming content should replace the trailing empty line
+     * Remove trailing visually-empty <div>s so merge joins the last real line
      * (like native contenteditable behavior when joining at the end of the last line).
+     * Example: <div>abc</div><div><br></div> + 'Next' -> <div>abcNext</div>
      */
-    const lastChild = this._element.lastChild;
+    while (this._element.lastChild) {
+      const trailing = this._element.lastChild;
+      const isEmptyDiv = trailing.nodeType === Node.ELEMENT_NODE &&
+        (trailing as HTMLElement).tagName === 'DIV' &&
+        isNodeVisuallyEmpty(trailing as HTMLElement);
 
-    if (lastChild) {
-      /**
-       * Case 1: Trailing empty <div> (e.g., <div><br></div> or <div></div>)
-       * Example: <div>abc</div><div><br></div> + 'Next' -> <div>abc</div>Next
-       */
-      const isEmptyDiv = lastChild.nodeType === Node.ELEMENT_NODE &&
-        (lastChild as HTMLElement).tagName === 'DIV' &&
-        isNodeVisuallyEmpty(lastChild as HTMLElement);
-
-      if (isEmptyDiv) {
-        /**
-         * Use insertBefore + removeChild instead of innerHTML replacement
-         * to preserve existing node references (e.g., editor's shadow caret)
-         */
-        this._element.insertBefore(fragment, lastChild);
-        this._element.removeChild(lastChild);
-        this._element.normalize();
-
-        return;
+      if (!isEmptyDiv) {
+        break;
       }
 
-      /**
-       * Case 2: Trailing <br> after any element node
-       * A <br> after an element creates a visible empty line and should be replaced.
-       * Examples:
-       * - <div>abc</div><br> + 'Next' -> <div>abc</div>Next
-       * - abc<br><br> + 'Next' -> abc<br>Next
-       * Note: A single trailing <br> after text (abc<br>) renders no empty line, so we only
-       * replace when previousSibling is an element node.
-       */
-      const hasTrailingBrThatCreatesEmptyLine = lastChild.nodeType === Node.ELEMENT_NODE &&
-        (lastChild as HTMLElement).tagName === 'BR' &&
-        lastChild.previousSibling &&
-        lastChild.previousSibling.nodeType === Node.ELEMENT_NODE;
-
-      if (hasTrailingBrThatCreatesEmptyLine) {
-        this._element.insertBefore(fragment, lastChild);
-        this._element.removeChild(lastChild);
-        this._element.normalize();
-
-        return;
-      }
+      this._element.removeChild(trailing);
     }
 
     /**
-     * Default case: No trailing empty line, append normally
-     * Example: abc + 'Next' -> abcNext
+     * Remove a lone trailing <br> after an element node.
+     * A <br> after an element creates a visible empty line and should be replaced.
+     * Examples:
+     * - <div>abc</div><br> + 'Next' -> <div>abcNext</div>
+     * - abc<br><br> + 'Next' -> abc<br>Next
+     * Note: A single trailing <br> after text (abc<br>) renders no empty line, so we only
+     * remove when previousSibling is an element node.
      */
+    const lastChild = this._element.lastChild;
+    const hasTrailingBrThatCreatesEmptyLine = lastChild &&
+      lastChild.nodeType === Node.ELEMENT_NODE &&
+      (lastChild as HTMLElement).tagName === 'BR' &&
+      lastChild.previousSibling &&
+      lastChild.previousSibling.nodeType === Node.ELEMENT_NODE;
 
-    this._element.appendChild(fragment);
+    if (hasTrailingBrThatCreatesEmptyLine && lastChild) {
+      this._element.removeChild(lastChild);
+    }
+
+    /**
+     * Append into the deepest last line <div>, so multi-line paragraphs stay valid.
+     * Examples:
+     * - <div>abc</div><div>def</div> + 'Next' -> <div>abc</div><div>defNext</div>
+     * - abc<div>def</div> + 'Next' -> abc<div>defNext</div>
+     * - plain "abc" + 'Next' -> abcNext (root append, same as before)
+     */
+    let appendTarget: HTMLElement = this._element;
+
+    while (appendTarget.lastChild &&
+      appendTarget.lastChild.nodeType === Node.ELEMENT_NODE &&
+      (appendTarget.lastChild as HTMLElement).tagName === 'DIV') {
+      appendTarget = appendTarget.lastChild as HTMLElement;
+    }
+
+    appendTarget.appendChild(fragment);
 
     this._element.normalize();
   }
