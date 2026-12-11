@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `merge()` keeps a trailing visually-empty last line and appends into it (replacing `<br>`), instead of removing that line
+
 ## 2.11.10-rc.1
 
 ### Fixed
