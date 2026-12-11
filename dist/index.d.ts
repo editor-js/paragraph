@@ -1,4 +1,5 @@
 import { API, ConversionConfig, HTMLPasteEvent, PasteConfig, SanitizerConfig, ToolConfig, ToolboxConfig } from '@editorjs/editorjs';
+
 /**
  * Base Paragraph Block for the Editor.js.
  * Represents a regular text block
@@ -111,7 +112,7 @@ export default class Paragraph {
      *
      * @param {KeyboardEvent} e - key up event
      */
-    private onKeyUp;
+    onKeyUp(e: KeyboardEvent): void;
     /**
      * Create Tool's view
      *
@@ -151,7 +152,7 @@ export default class Paragraph {
      */
     save(toolsContent: HTMLDivElement): ParagraphData;
     /**
-     * Method that is being called when the element is being destroyed
+     * Remove keyup listener when the block is destroyed
      *
      * @public
      */
@@ -160,8 +161,9 @@ export default class Paragraph {
      * On paste callback fired from Editor.
      *
      * @param {HTMLPasteEvent} event - event with pasted data
+     * @returns {Promise<void>} resolves when the pasted content is rendered
      */
-    onPaste(event: HTMLPasteEvent): void;
+    onPaste(event: HTMLPasteEvent): Promise<void>;
     /**
      * Enable Conversion Toolbar. Paragraph can be converted to/from other tools
      * @returns {ConversionConfig}

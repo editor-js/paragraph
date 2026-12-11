@@ -1,6 +1,6 @@
 {
   "name": "@editorjs/paragraph",
-  "version": "2.11.7",
+  "version": "2.11.10-rc.1",
   "keywords": [
     "codex editor",
     "paragraph",
@@ -17,28 +17,36 @@
   "module": "./dist/paragraph.mjs",
   "exports": {
     ".": {
-      "import": "./dist/paragraph.mjs",
-      "require": "./dist/paragraph.umd.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/paragraph.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/paragraph.umd.js"
+      }
     }
   },
   "types": "./dist/index.d.ts",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "npm run build && node test/run-tests.mjs"
   },
   "author": {
     "name": "CodeX",
     "email": "team@codex.so"
   },
   "devDependencies": {
-    "@editorjs/editorjs": "^2.30.6",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.8",
-    "vite-plugin-css-injected-by-js": "^3.5.2",
-    "vite-plugin-dts": "^4.2.3"
+    "@editorjs/editorjs": "^2.29.1",
+    "puppeteer": "24.15.0",
+    "typescript": "^5.4.5",
+    "vite": "^4.4.11",
+    "vite-plugin-css-injected-by-js": "^3.3.0",
+    "vite-plugin-dts": "^3.9.1"
   },
   "dependencies": {
-    "@codexteam/icons": "^0.3.2"
+    "@codexteam/icons": "^0.0.4"
   }
 }

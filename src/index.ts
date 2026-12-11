@@ -5,6 +5,7 @@ import './index.css';
 
 import { IconText } from '@codexteam/icons';
 import makeFragment from './utils/makeFragment';
+import isNodeVisuallyEmpty from './utils/isNodeVisuallyEmpty';
 
 import type {
   API,
@@ -185,7 +186,7 @@ export default class Paragraph {
    *
    * @param {KeyboardEvent} e - key up event
    */
-  private onKeyUp(e: KeyboardEvent): void {
+  onKeyUp(e: KeyboardEvent): void {
     if (e.code !== 'Backspace' && e.code !== 'Delete') {
       return;
     }
@@ -260,7 +261,60 @@ export default class Paragraph {
      */
     const fragment = makeFragment(data.text);
 
-    this._element.appendChild(fragment);
+    /**
+     * Remove trailing visually-empty <div>s so merge joins the last real line
+     * (like native contenteditable behavior when joining at the end of the last line).
+     * Example: <div>abc</div><div><br></div> + 'Next' -> <div>abcNext</div>
+     */
+    while (this._element.lastChild) {
+      const trailing = this._element.lastChild;
+      const isEmptyDiv = trailing.nodeType === Node.ELEMENT_NODE &&
+        (trailing as HTMLElement).tagName === 'DIV' &&
+        isNodeVisuallyEmpty(trailing as HTMLElement);
+
+      if (!isEmptyDiv) {
+        break;
+      }
+
+      this._element.removeChild(trailing);
+    }
+
+    /**
+     * Remove a lone trailing <br> after an element node.
+     * A <br> after an element creates a visible empty line and should be replaced.
+     * Examples:
+     * - <div>abc</div><br> + 'Next' -> <div>abcNext</div>
+     * - abc<br><br> + 'Next' -> abc<br>Next
+     * Note: A single trailing <br> after text (abc<br>) renders no empty line, so we only
+     * remove when previousSibling is an element node.
+     */
+    const lastChild = this._element.lastChild;
+    const hasTrailingBrThatCreatesEmptyLine = lastChild &&
+      lastChild.nodeType === Node.ELEMENT_NODE &&
+      (lastChild as HTMLElement).tagName === 'BR' &&
+      lastChild.previousSibling &&
+      lastChild.previousSibling.nodeType === Node.ELEMENT_NODE;
+
+    if (hasTrailingBrThatCreatesEmptyLine && lastChild) {
+      this._element.removeChild(lastChild);
+    }
+
+    /**
+     * Append into the deepest last line <div>, so multi-line paragraphs stay valid.
+     * Examples:
+     * - <div>abc</div><div>def</div> + 'Next' -> <div>abc</div><div>defNext</div>
+     * - abc<div>def</div> + 'Next' -> abc<div>defNext</div>
+     * - plain "abc" + 'Next' -> abcNext (root append, same as before)
+     */
+    let appendTarget: HTMLElement = this._element;
+
+    while (appendTarget.lastChild &&
+      appendTarget.lastChild.nodeType === Node.ELEMENT_NODE &&
+      (appendTarget.lastChild as HTMLElement).tagName === 'DIV') {
+      appendTarget = appendTarget.lastChild as HTMLElement;
+    }
+
+    appendTarget.appendChild(fragment);
 
     this._element.normalize();
   }
@@ -295,34 +349,38 @@ export default class Paragraph {
   }
 
   /**
-   * Method that is being called when the element is being destroyed
+   * Remove keyup listener when the block is destroyed
    *
    * @public
    */
-  public destroy(): void {
-    this._element?.removeEventListener('keyup', this.onKeyUp)
+  destroy(): void {
+    this._element?.removeEventListener('keyup', this.onKeyUp);
   }
 
   /**
    * On paste callback fired from Editor.
    *
    * @param {HTMLPasteEvent} event - event with pasted data
+   * @returns {Promise<void>} resolves when the pasted content is rendered
    */
-  onPaste(event: HTMLPasteEvent): void {
+  onPaste(event: HTMLPasteEvent): Promise<void> {
     const data = {
       text: event.detail.data.innerHTML,
     };
 
     this._data = data;
 
-    /**
-     * We use requestAnimationFrame for performance purposes
-     */
-    window.requestAnimationFrame(() => {
-      if (!this._element) {
-        return;
-      }
-      this._element.innerHTML = this._data.text || '';
+    return new Promise((resolve) => {
+      /**
+       * We use requestAnimationFrame for performance purposes
+       */
+      window.requestAnimationFrame(() => {
+        if (this._element) {
+          this._element.innerHTML = this._data.text || '';
+        }
+
+        resolve();
+      });
     });
   }
 

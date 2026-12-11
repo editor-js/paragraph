@@ -1,10 +1,16 @@
 (function(){"use strict";try{if(typeof document<"u"){var e=document.createElement("style");e.appendChild(document.createTextNode(".ce-paragraph{line-height:1.6em;outline:none}.ce-block:only-of-type .ce-paragraph[data-placeholder-active]:empty:before,.ce-block:only-of-type .ce-paragraph[data-placeholder-active][data-empty=true]:before{content:attr(data-placeholder-active)}.ce-paragraph p:first-of-type{margin-top:0}.ce-paragraph p:last-of-type{margin-bottom:0}")),document.head.appendChild(e)}}catch(a){console.error("vite-plugin-css-injected-by-js",a)}})();
-const a = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
-function o(r) {
+const h = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
+function d(r) {
   const e = document.createElement("div");
   e.innerHTML = r.trim();
   const t = document.createDocumentFragment();
   return t.append(...Array.from(e.childNodes)), t;
+}
+function l(r) {
+  if ((r.textContent || "").trim() !== "")
+    return !1;
+  const t = Array.from(r.children);
+  return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((i) => l(i));
 }
 /**
  * Base Paragraph Block for the Editor.js.
@@ -14,7 +20,7 @@ function o(r) {
  * @copyright CodeX 2018
  * @license The MIT License (MIT)
  */
-class n {
+class o {
   /**
    * Default placeholder for Paragraph Tool
    *
@@ -33,11 +39,11 @@ class n {
    * @param {object} params.api - editor.js api
    * @param {boolean} readOnly - read only mode flag
    */
-  constructor({ data: e, config: t, api: i, readOnly: s }) {
-    this.api = i, this.readOnly = s, this._CSS = {
+  constructor({ data: e, config: t, api: i, readOnly: a }) {
+    this.api = i, this.readOnly = a, this._CSS = {
       block: this.api.styles.block,
       wrapper: "ce-paragraph"
-    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : n.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
+    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : o.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
   }
   /**
    * Check if text content is empty and set empty string to inner html.
@@ -80,8 +86,19 @@ class n {
     if (!this._element)
       return;
     this._data.text += e.text;
-    const t = o(e.text);
-    this._element.appendChild(t), this._element.normalize();
+    const t = d(e.text);
+    for (; this._element.lastChild; ) {
+      const s = this._element.lastChild;
+      if (!(s.nodeType === Node.ELEMENT_NODE && s.tagName === "DIV" && l(s)))
+        break;
+      this._element.removeChild(s);
+    }
+    const i = this._element.lastChild;
+    i && i.nodeType === Node.ELEMENT_NODE && i.tagName === "BR" && i.previousSibling && i.previousSibling.nodeType === Node.ELEMENT_NODE && i && this._element.removeChild(i);
+    let n = this._element;
+    for (; n.lastChild && n.lastChild.nodeType === Node.ELEMENT_NODE && n.lastChild.tagName === "DIV"; )
+      n = n.lastChild;
+    n.appendChild(t), this._element.normalize();
   }
   /**
    * Validate Paragraph block data:
@@ -107,7 +124,7 @@ class n {
     };
   }
   /**
-   * Method that is being called when the element is being destroyed
+   * Remove keyup listener when the block is destroyed
    *
    * @public
    */
@@ -119,13 +136,16 @@ class n {
    * On paste callback fired from Editor.
    *
    * @param {HTMLPasteEvent} event - event with pasted data
+   * @returns {Promise<void>} resolves when the pasted content is rendered
    */
   onPaste(e) {
     const t = {
       text: e.detail.data.innerHTML
     };
-    this._data = t, window.requestAnimationFrame(() => {
-      this._element && (this._element.innerHTML = this._data.text || "");
+    return this._data = t, new Promise((i) => {
+      window.requestAnimationFrame(() => {
+        this._element && (this._element.innerHTML = this._data.text || ""), i();
+      });
     });
   }
   /**
@@ -177,11 +197,11 @@ class n {
    */
   static get toolbox() {
     return {
-      icon: a,
+      icon: h,
       title: "Text"
     };
   }
 }
 export {
-  n as default
+  o as default
 };
