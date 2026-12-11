@@ -349,6 +349,15 @@ export default class Paragraph {
   }
 
   /**
+   * Remove keyup listener when the block is destroyed
+   *
+   * @public
+   */
+  destroy(): void {
+    this._element?.removeEventListener('keyup', this.onKeyUp);
+  }
+
+  /**
    * On paste callback fired from Editor.
    *
    * @param {HTMLPasteEvent} event - event with pasted data

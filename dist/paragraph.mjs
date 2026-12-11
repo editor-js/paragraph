@@ -124,6 +124,15 @@ class o {
     };
   }
   /**
+   * Remove keyup listener when the block is destroyed
+   *
+   * @public
+   */
+  destroy() {
+    var e;
+    (e = this._element) == null || e.removeEventListener("keyup", this.onKeyUp);
+  }
+  /**
    * On paste callback fired from Editor.
    *
    * @param {HTMLPasteEvent} event - event with pasted data
