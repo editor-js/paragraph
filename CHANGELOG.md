@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.11.10-rc.2
+
+### Added
+- `destroy()` method that removes the `keyup` listener from the Paragraph element when the block is destroyed
+
 ## 2.11.10-rc.1
 
 ### Fixed
