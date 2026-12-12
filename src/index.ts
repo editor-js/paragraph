@@ -6,6 +6,7 @@ import './index.css';
 import { IconText } from '@codexteam/icons';
 import makeFragment from './utils/makeFragment';
 import isNodeVisuallyEmpty from './utils/isNodeVisuallyEmpty';
+import normalizeDivLines from './utils/normalizeDivLines';
 
 import type {
   API,
@@ -365,8 +366,11 @@ export default class Paragraph {
    * @public
    */
   save(toolsContent: HTMLDivElement): ParagraphData {
+    /**
+     * Normalize browser div-lines to <br>-separated HTML before sanitize/merge
+     */
     return {
-      text: toolsContent.innerHTML,
+      text: normalizeDivLines(toolsContent),
     };
   }
 

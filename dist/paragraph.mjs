@@ -1,16 +1,46 @@
 (function(){"use strict";try{if(typeof document<"u"){var e=document.createElement("style");e.appendChild(document.createTextNode(".ce-paragraph{line-height:1.6em;outline:none}.ce-block:only-of-type .ce-paragraph[data-placeholder-active]:empty:before,.ce-block:only-of-type .ce-paragraph[data-placeholder-active][data-empty=true]:before{content:attr(data-placeholder-active)}.ce-paragraph p:first-of-type{margin-top:0}.ce-paragraph p:last-of-type{margin-bottom:0}")),document.head.appendChild(e)}}catch(a){console.error("vite-plugin-css-injected-by-js",a)}})();
-const h = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
-function o(r) {
+const u = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
+function f(s) {
   const e = document.createElement("div");
-  e.innerHTML = r.trim();
+  e.innerHTML = s.trim();
   const t = document.createDocumentFragment();
   return t.append(...Array.from(e.childNodes)), t;
 }
-function a(r) {
-  if ((r.textContent || "").trim() !== "")
+function l(s) {
+  if ((s.textContent || "").trim() !== "")
     return !1;
-  const t = Array.from(r.children);
-  return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((n) => a(n));
+  const t = Array.from(s.children);
+  return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((n) => l(n));
+}
+function m(s) {
+  return Array.from(s.children).some((t) => t.tagName === "DIV") ? h(s) : l(s) ? "" : s.innerHTML;
+}
+function h(s) {
+  const e = Array.from(s.childNodes);
+  if (!e.some((r) => r.nodeType === Node.ELEMENT_NODE && r.tagName === "DIV"))
+    return s.innerHTML;
+  const n = [];
+  let i = "";
+  const a = () => {
+    i !== "" && (n.push(i), i = "");
+  };
+  for (const r of e) {
+    if (r.nodeType === Node.ELEMENT_NODE && r.tagName === "DIV") {
+      a(), n.push(m(r));
+      continue;
+    }
+    if (r.nodeType === Node.TEXT_NODE) {
+      const d = r.textContent || "";
+      if (d.trim() === "")
+        continue;
+      i += d;
+      continue;
+    }
+    r.nodeType === Node.ELEMENT_NODE && (i += r.outerHTML);
+  }
+  a();
+  let o = n.join("<br>");
+  return n.length > 1 && n[n.length - 1] === "" && (o += "<br>"), o;
 }
 /**
  * Base Paragraph Block for the Editor.js.
@@ -20,7 +50,7 @@ function a(r) {
  * @copyright CodeX 2018
  * @license The MIT License (MIT)
  */
-class d {
+class c {
   /**
    * Default placeholder for Paragraph Tool
    *
@@ -43,7 +73,7 @@ class d {
     this.api = n, this.readOnly = i, this._CSS = {
       block: this.api.styles.block,
       wrapper: "ce-paragraph"
-    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : d.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
+    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : c.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
   }
   /**
    * Check if text content is empty and set empty string to inner html.
@@ -86,24 +116,24 @@ class d {
     if (!this._element)
       return;
     this._data.text += e.text;
-    const t = o(e.text), n = this._element.lastChild;
+    const t = f(e.text), n = this._element.lastChild;
     n && n.nodeType === Node.ELEMENT_NODE && n.tagName === "BR" && this._element.removeChild(n);
     let i = this._element;
     for (; i.lastChild && i.lastChild.nodeType === Node.ELEMENT_NODE && i.lastChild.tagName === "DIV"; )
       i = i.lastChild;
-    const s = t.firstChild;
-    if (s !== null && s.nodeType === Node.ELEMENT_NODE && s.tagName === "DIV") {
-      const l = t.removeChild(s);
-      if (!a(l)) {
-        if (a(i))
+    const a = t.firstChild;
+    if (a !== null && a.nodeType === Node.ELEMENT_NODE && a.tagName === "DIV") {
+      const r = t.removeChild(a);
+      if (!l(r)) {
+        if (l(i))
           for (; i.firstChild; )
             i.removeChild(i.firstChild);
-        for (; l.firstChild; )
-          i.appendChild(l.firstChild);
+        for (; r.firstChild; )
+          i.appendChild(r.firstChild);
       }
       this._element.appendChild(t);
     } else {
-      if (t.firstChild && a(i))
+      if (t.firstChild && l(i))
         for (; i.firstChild; )
           i.removeChild(i.firstChild);
       i.appendChild(t);
@@ -130,7 +160,7 @@ class d {
    */
   save(e) {
     return {
-      text: e.innerHTML
+      text: h(e)
     };
   }
   /**
@@ -198,11 +228,11 @@ class d {
    */
   static get toolbox() {
     return {
-      icon: h,
+      icon: u,
       title: "Text"
     };
   }
 }
 export {
-  d as default
+  c as default
 };

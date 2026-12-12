@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `save()` normalizes browser div-lines into `<br>`-separated lines so sanitizer does not collapse them
+
 ## 2.11.10-rc.2
 
 ### Fixed
