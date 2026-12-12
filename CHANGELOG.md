@@ -4,6 +4,7 @@
 
 ### Fixed
 - `save()` normalizes browser div-lines into `<br>`-separated lines so sanitizer does not collapse them
+- `merge()` keeps a remaining empty `<br>` line when gluing into `<br><br>` (only clear empty line divs, not the root)
 
 ## 2.11.10-rc.2
 

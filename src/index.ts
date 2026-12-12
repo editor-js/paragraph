@@ -307,7 +307,11 @@ export default class Paragraph {
       const firstLine = fragment.removeChild(firstNode) as HTMLElement;
 
       if (!isNodeVisuallyEmpty(firstLine)) {
-        if (isNodeVisuallyEmpty(appendTarget)) {
+        /**
+         * Clear placeholder content only inside an empty line <div>, never the root.
+         * Clearing the root would drop leftover empty <br> lines (P5: <br><br> + Next).
+         */
+        if (appendTarget !== this._element && isNodeVisuallyEmpty(appendTarget)) {
           while (appendTarget.firstChild) {
             appendTarget.removeChild(appendTarget.firstChild);
           }
@@ -329,8 +333,11 @@ export default class Paragraph {
        * - <div><br></div><div>abc</div><div><br></div> + 'Next' ->
        *   <div><br></div><div>abc</div><div>Next</div>
        * - xyz + <br>abc -> xyz<br>abc
+       * - <br><br> + 'Next' -> <br>Next (do not clear the remaining root <br>)
        */
-      if (fragment.firstChild && isNodeVisuallyEmpty(appendTarget)) {
+      if (fragment.firstChild &&
+        appendTarget !== this._element &&
+        isNodeVisuallyEmpty(appendTarget)) {
         while (appendTarget.firstChild) {
           appendTarget.removeChild(appendTarget.firstChild);
         }
