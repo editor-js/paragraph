@@ -3,7 +3,7 @@
 ## 2.11.10-rc.2
 
 ### Fixed
-- `merge()` keeps a trailing visually-empty last line and appends into it (replacing `<br>`), instead of removing that line
+- `merge()` uses line-glue semantics: join the last current line with the first fragment line (unwrap a leading div-line; strip a single trailing `<br>` that is not a line; keep empty last lines and `<br>`-separated fragment lines)
 
 ## 2.11.10-rc.1
 

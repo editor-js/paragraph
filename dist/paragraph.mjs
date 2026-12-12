@@ -1,6 +1,6 @@
 (function(){"use strict";try{if(typeof document<"u"){var e=document.createElement("style");e.appendChild(document.createTextNode(".ce-paragraph{line-height:1.6em;outline:none}.ce-block:only-of-type .ce-paragraph[data-placeholder-active]:empty:before,.ce-block:only-of-type .ce-paragraph[data-placeholder-active][data-empty=true]:before{content:attr(data-placeholder-active)}.ce-paragraph p:first-of-type{margin-top:0}.ce-paragraph p:last-of-type{margin-bottom:0}")),document.head.appendChild(e)}}catch(a){console.error("vite-plugin-css-injected-by-js",a)}})();
-const o = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
-function h(r) {
+const h = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M8 9V7.2C8 7.08954 8.08954 7 8.2 7L12 7M16 9V7.2C16 7.08954 15.9105 7 15.8 7L12 7M12 7L12 17M12 17H10M12 17H14"/></svg>';
+function o(r) {
   const e = document.createElement("div");
   e.innerHTML = r.trim();
   const t = document.createDocumentFragment();
@@ -10,7 +10,7 @@ function a(r) {
   if ((r.textContent || "").trim() !== "")
     return !1;
   const t = Array.from(r.children);
-  return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((i) => a(i));
+  return t.length === 0 || t.length === 1 && t[0].tagName === "BR" ? !0 : t.every((n) => a(n));
 }
 /**
  * Base Paragraph Block for the Editor.js.
@@ -20,7 +20,7 @@ function a(r) {
  * @copyright CodeX 2018
  * @license The MIT License (MIT)
  */
-class l {
+class d {
   /**
    * Default placeholder for Paragraph Tool
    *
@@ -39,11 +39,11 @@ class l {
    * @param {object} params.api - editor.js api
    * @param {boolean} readOnly - read only mode flag
    */
-  constructor({ data: e, config: t, api: i, readOnly: s }) {
-    this.api = i, this.readOnly = s, this._CSS = {
+  constructor({ data: e, config: t, api: n, readOnly: i }) {
+    this.api = n, this.readOnly = i, this._CSS = {
       block: this.api.styles.block,
       wrapper: "ce-paragraph"
-    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : l.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
+    }, this.readOnly || (this.onKeyUp = this.onKeyUp.bind(this)), this._placeholder = t.placeholder ? t.placeholder : d.DEFAULT_PLACEHOLDER, this._data = e ?? {}, this._element = null, this._preserveBlank = t.preserveBlank ?? !1;
   }
   /**
    * Check if text content is empty and set empty string to inner html.
@@ -86,15 +86,29 @@ class l {
     if (!this._element)
       return;
     this._data.text += e.text;
-    const t = h(e.text), i = this._element.lastChild;
-    i && i.nodeType === Node.ELEMENT_NODE && i.tagName === "BR" && i.previousSibling && i.previousSibling.nodeType === Node.ELEMENT_NODE && i && this._element.removeChild(i);
-    let n = this._element;
-    for (; n.lastChild && n.lastChild.nodeType === Node.ELEMENT_NODE && n.lastChild.tagName === "DIV"; )
-      n = n.lastChild;
-    if (a(n))
-      for (; n.firstChild; )
-        n.removeChild(n.firstChild);
-    n.appendChild(t), this._element.normalize();
+    const t = o(e.text), n = this._element.lastChild;
+    n && n.nodeType === Node.ELEMENT_NODE && n.tagName === "BR" && this._element.removeChild(n);
+    let i = this._element;
+    for (; i.lastChild && i.lastChild.nodeType === Node.ELEMENT_NODE && i.lastChild.tagName === "DIV"; )
+      i = i.lastChild;
+    const s = t.firstChild;
+    if (s !== null && s.nodeType === Node.ELEMENT_NODE && s.tagName === "DIV") {
+      const l = t.removeChild(s);
+      if (!a(l)) {
+        if (a(i))
+          for (; i.firstChild; )
+            i.removeChild(i.firstChild);
+        for (; l.firstChild; )
+          i.appendChild(l.firstChild);
+      }
+      this._element.appendChild(t);
+    } else {
+      if (t.firstChild && a(i))
+        for (; i.firstChild; )
+          i.removeChild(i.firstChild);
+      i.appendChild(t);
+    }
+    this._element.normalize();
   }
   /**
    * Validate Paragraph block data:
@@ -129,9 +143,9 @@ class l {
     const t = {
       text: e.detail.data.innerHTML
     };
-    return this._data = t, new Promise((i) => {
+    return this._data = t, new Promise((n) => {
       window.requestAnimationFrame(() => {
-        this._element && (this._element.innerHTML = this._data.text || ""), i();
+        this._element && (this._element.innerHTML = this._data.text || ""), n();
       });
     });
   }
@@ -184,11 +198,11 @@ class l {
    */
   static get toolbox() {
     return {
-      icon: o,
+      icon: h,
       title: "Text"
     };
   }
 }
 export {
-  l as default
+  d as default
 };

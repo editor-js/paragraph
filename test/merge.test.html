@@ -116,177 +116,105 @@
       return { innerHTML, textContent, element };
     }
 
-    function hasEmptyElementBetween(element, text1, text2) {
-      const children = Array.from(element.childNodes);
-      let foundFirst = false;
-      let foundSecond = false;
-      let emptyBetween = false;
+    /**
+     * Assert exact innerHTML after merge
+     */
+    function expectMerge(name, initialHtml, incomingText, expectedHtml) {
+      runTest(name, () => {
+        const { innerHTML } = mergeAndInspect(initialHtml, incomingText);
 
-      for (const child of children) {
-        const content = child.textContent || '';
-
-        if (!foundFirst && content.includes(text1)) {
-          foundFirst = true;
-          continue;
-        }
-
-        if (foundFirst && !foundSecond) {
-          if (content.includes(text2)) {
-            foundSecond = true;
-            break;
-          }
-
-          if (child.nodeType === Node.ELEMENT_NODE) {
-            const el = child;
-            if (el.tagName === 'DIV' && (content.trim() === '' || el.innerHTML === '<br>')) {
-              emptyBetween = true;
-            }
-            if (el.tagName === 'BR') {
-              emptyBetween = true;
-            }
-          }
-        }
-      }
-
-      return emptyBetween;
+        reportTest(name, innerHTML === expectedHtml, innerHTML, expectedHtml);
+      });
     }
 
-    runTest('Merge into deepest last line: sibling divs', () => {
-      const { innerHTML } = mergeAndInspect('<div>abc</div><div>def</div>', 'Next block');
+    /* Backspace-side: plain fragment "Next" */
+    expectMerge('P1: trailing <br> after text', 'abc<br>', 'Next', 'abcNext');
+    expectMerge('P2: trailing <br><br>', 'abc<br><br>', 'Next', 'abc<br>Next');
+    expectMerge(
+      'P9: sibling div lines',
+      '<div>abc</div><div>def</div>',
+      'Next',
+      '<div>abc</div><div>defNext</div>'
+    );
+    expectMerge(
+      'P13: trailing empty div-line',
+      '<div><br></div><div>abc</div><div><br></div>',
+      'Next',
+      '<div><br></div><div>abc</div><div>Next</div>'
+    );
+    expectMerge(
+      'Trailing <br> after div-line',
+      '<div>abc</div><br>',
+      'Next',
+      '<div>abcNext</div>'
+    );
 
-      reportTest(
-        'Merge into deepest last line: sibling divs',
-        innerHTML === '<div>abc</div><div>defNext block</div>',
-        innerHTML,
-        '<div>abc</div><div>defNext block</div>'
-      );
-    });
+    /* Mirror / Delete-side: fragment may start with empty line or div-lines */
+    expectMerge('Mirror: xyz + <br>abc', 'xyz', '<br>abc', 'xyz<br>abc');
+    expectMerge('Mirror: xyz + <br><br>abc', 'xyz', '<br><br>abc', 'xyz<br><br>abc');
+    expectMerge(
+      'Mirror: xyz + empty div then abc',
+      'xyz',
+      '<div><br></div><div>abc</div>',
+      'xyz<div>abc</div>'
+    );
+    expectMerge(
+      'Mirror: xyz + sibling div-lines',
+      'xyz',
+      '<div>abc</div><div>def</div>',
+      'xyzabc<div>def</div>'
+    );
+    expectMerge(
+      'Mirror: div xyz + sibling div-lines',
+      '<div>xyz</div>',
+      '<div>abc</div><div>def</div>',
+      '<div>xyzabc</div><div>def</div>'
+    );
+    expectMerge(
+      'Mirror: empty last + empty first glue',
+      '<div>xyz</div><div><br></div>',
+      '<div><br></div><div>abc</div>',
+      '<div>xyz</div><div><br></div><div>abc</div>'
+    );
 
-    runTest('Merge into deepest last line: text then div', () => {
-      const { innerHTML } = mergeAndInspect('abc<div>def</div>', 'Next block');
-
-      reportTest(
-        'Merge into deepest last line: text then div',
-        innerHTML === 'abc<div>defNext block</div>',
-        innerHTML,
-        'abc<div>defNext block</div>'
-      );
-    });
-
-    runTest('Merge into deepest last line: nested sibling divs', () => {
-      const { innerHTML } = mergeAndInspect('<div><div>abc</div><div>def</div></div>', 'Next block');
-
-      reportTest(
-        'Merge into deepest last line: nested sibling divs',
-        innerHTML === '<div><div>abc</div><div>defNext block</div></div>',
-        innerHTML,
-        '<div><div>abc</div><div>defNext block</div></div>'
-      );
-    });
-
-    runTest('Merge into trailing visually-empty last line (P13)', () => {
-      const { innerHTML } = mergeAndInspect(
-        '<div><br></div><div>abc</div><div><br></div>',
-        'Next block'
-      );
-
-      reportTest(
-        'Merge into trailing visually-empty last line (P13)',
-        innerHTML === '<div><br></div><div>abc</div><div>Next block</div>',
-        innerHTML,
-        '<div><br></div><div>abc</div><div>Next block</div>'
-      );
-    });
-
-    runTest('Merge into nested trailing visually-empty last line', () => {
-      const { innerHTML } = mergeAndInspect(
-        '<div><div>abc</div><div><br></div></div>',
-        'Next block'
-      );
-
-      reportTest(
-        'Merge into nested trailing visually-empty last line',
-        innerHTML === '<div><div>abc</div><div>Next block</div></div>',
-        innerHTML,
-        '<div><div>abc</div><div>Next block</div></div>'
-      );
-    });
-
-    runTest('Merge plain text without breaks', () => {
-      const { textContent, innerHTML } = mergeAndInspect('abc', 'Next');
-
-      const passed = textContent === 'abcNext' && innerHTML === 'abcNext';
-      reportTest(
-        'Merge plain text without breaks',
-        passed,
-        innerHTML,
-        'abcNext'
-      );
-    });
-
-    runTest('Merge with trailing <div><br></div>', () => {
-      const { innerHTML } = mergeAndInspect(
-        '<div><br></div><div>abc</div><div><br></div>',
-        'Next block'
-      );
-
-      reportTest(
-        'Merge with trailing <div><br></div>',
-        innerHTML === '<div><br></div><div>abc</div><div>Next block</div>',
-        innerHTML,
-        '<div><br></div><div>abc</div><div>Next block</div>'
-      );
-    });
-
-    runTest('Merge with trailing <div></div>', () => {
-      const { innerHTML, textContent } = mergeAndInspect('<div>abc</div><div></div>', 'Next');
-
-      const passed = textContent === 'abcNext' && innerHTML === '<div>abc</div><div>Next</div>';
-      reportTest(
-        'Merge with trailing <div></div>',
-        passed,
-        innerHTML,
-        '<div>abc</div><div>Next</div>'
-      );
-    });
-
-    runTest('Merge with trailing <br><br> (two br tags)', () => {
-      const { innerHTML, textContent } = mergeAndInspect('abc<br><br>', 'Next');
-
-      const brCount = (innerHTML.match(/<br>/gi) || []).length;
-      const passed = textContent === 'abcNext' && brCount === 1 && innerHTML === 'abc<br>Next';
-      reportTest(
-        'Merge with trailing <br><br>',
-        passed,
-        `${innerHTML} (${brCount} br tags)`,
-        'abc<br>Next (1 br remains)',
-        passed ? 'Second br replaced correctly' : 'Incorrect br handling'
-      );
-    });
-
-    runTest('Merge with single trailing <br>', () => {
-      const { textContent, innerHTML } = mergeAndInspect('abc<br>', 'Next');
-
-      const passed = textContent === 'abcNext';
-      reportTest(
-        'Merge with single trailing <br>',
-        passed,
-        innerHTML,
-        'abcNext (single br may remain but no visual empty line)',
-        `Text: ${textContent}`
-      );
-    });
-
-    runTest('Merge with trailing <br> after block element', () => {
-      const { innerHTML } = mergeAndInspect('<div>abc</div><br>', 'Next');
-
-      reportTest(
-        'Merge with trailing <br> after block element',
-        innerHTML === '<div>abcNext</div>',
-        innerHTML,
-        '<div>abcNext</div>'
-      );
-    });
+    /* Additional coverage */
+    expectMerge(
+      'Merge into deepest last line: text then div',
+      'abc<div>def</div>',
+      'Next block',
+      'abc<div>defNext block</div>'
+    );
+    expectMerge(
+      'Merge into deepest last line: nested sibling divs',
+      '<div><div>abc</div><div>def</div></div>',
+      'Next block',
+      '<div><div>abc</div><div>defNext block</div></div>'
+    );
+    expectMerge(
+      'Merge into nested trailing visually-empty last line',
+      '<div><div>abc</div><div><br></div></div>',
+      'Next block',
+      '<div><div>abc</div><div>Next block</div></div>'
+    );
+    expectMerge('Merge plain text without breaks', 'abc', 'Next', 'abcNext');
+    expectMerge(
+      'Merge with trailing <div></div>',
+      '<div>abc</div><div></div>',
+      'Next',
+      '<div>abc</div><div>Next</div>'
+    );
+    expectMerge(
+      'Merge with HTML formatting into empty last line',
+      '<div>abc</div><div><br></div>',
+      '<b>Bold text</b>',
+      '<div>abc</div><div><b>Bold text</b></div>'
+    );
+    expectMerge(
+      'Merge with nested wrappers + trailing empty',
+      '<div><div>abc</div></div><div><br></div>',
+      'Next',
+      '<div><div>abc</div></div><div>Next</div>'
+    );
 
     runTest('Merge with empty incoming data', () => {
       const paragraph = new Paragraph({
@@ -313,34 +241,6 @@
         passed,
         textContent,
         'abc (unchanged)'
-      );
-    });
-
-    runTest('Merge with HTML (inline formatting) in incoming data', () => {
-      const { innerHTML } = mergeAndInspect('<div>abc</div><div><br></div>', '<b>Bold text</b>');
-
-      const passed = innerHTML === '<div>abc</div><div><b>Bold text</b></div>';
-      reportTest(
-        'Merge with HTML formatting',
-        passed,
-        innerHTML,
-        '<div>abc</div><div><b>Bold text</b></div>'
-      );
-    });
-
-    runTest('Merge with nested wrappers', () => {
-      const { innerHTML, textContent } = mergeAndInspect(
-        '<div><div>abc</div></div><div><br></div>',
-        'Next'
-      );
-
-      const passed = textContent === 'abcNext' &&
-        innerHTML === '<div><div>abc</div></div><div>Next</div>';
-      reportTest(
-        'Merge with nested wrappers',
-        passed,
-        innerHTML,
-        '<div><div>abc</div></div><div>Next</div>'
       );
     });
 
