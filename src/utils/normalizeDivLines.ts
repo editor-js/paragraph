@@ -24,18 +24,13 @@ function divToLineContent(div: HTMLElement): string {
 }
 
 /**
- * Normalize browser-generated block <div> lines into <br>-separated HTML.
- * Keeps the same visual lines so Paragraph.sanitize ({ br: true }) does not
- * collapse multi-line content on save / merge.
- *
- * Examples:
- * - <div>abc</div><div>def</div> -> abc<br>def
- * - xyz<div>abc</div> -> xyz<br>abc
- * - <div><br></div> between lines -> an empty line (extra <br>)
- * - <div><b>a</b>c</div> -> <b>a</b>c
+ * Convert contenteditable div-lines to <br>-separated HTML.
+ * Browsers may wrap soft line breaks in <div>s; sanitize allows only <br>, so
+ * those divs would be stripped on save/merge and lines would collapse.
+ * Example: <div>abc</div><div>def</div> -> abc<br>def
  *
  * @param {HTMLElement} element - Paragraph content root (or a nested wrapper)
- * @returns {string} - HTML using <br> for line breaks instead of <div> lines
+ * @returns {string} HTML with <br> line breaks instead of div-lines
  */
 export default function normalizeDivLines(element: HTMLElement): string {
   const children = Array.from(element.childNodes);

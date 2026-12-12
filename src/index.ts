@@ -367,7 +367,9 @@ export default class Paragraph {
    */
   save(toolsContent: HTMLDivElement): ParagraphData {
     /**
-     * Normalize browser div-lines to <br>-separated HTML before sanitize/merge
+     * Contenteditable may wrap soft breaks in <div>s; sanitize allows only <br>,
+     * so convert div-lines first or save/merge would collapse them to one line.
+     * Example: <div>abc</div><div>def</div> -> abc<br>def
      */
     return {
       text: normalizeDivLines(toolsContent),
