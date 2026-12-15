@@ -133,6 +133,24 @@
     expectMerge('P5: two empty br-lines', '<br><br>', 'Next block', '<br>Next block');
     expectMerge('Single empty br-block', '<br>', 'Next', 'Next');
     expectMerge(
+      'Trailing collapsed space after soft br (abc<br>␠)',
+      'abc<br> ',
+      'Next',
+      'abcNext'
+    );
+    expectMerge(
+      'Trailing newline after soft br (abc<br>\\n)',
+      'abc<br>\n',
+      'Next',
+      'abcNext'
+    );
+    expectMerge(
+      'nbsp after soft br is kept (not collapsed)',
+      'abc<br>&nbsp;',
+      'Next',
+      'abc<br>&nbsp;Next'
+    );
+    expectMerge(
       'P9: sibling div lines',
       '<div>abc</div><div>def</div>',
       'Next',
@@ -154,6 +172,15 @@
     /* Mirror / Delete-side: fragment may start with empty line or div-lines */
     expectMerge('Mirror: xyz + <br>abc', 'xyz', '<br>abc', 'xyz<br>abc');
     expectMerge('Mirror: xyz + <br><br>abc', 'xyz', '<br><br>abc', 'xyz<br><br>abc');
+    /**
+     * &#32; survives makeFragment trim so the leading collapsed space text node exists
+     */
+    expectMerge(
+      'Mirror: leading collapsed space before br (␠<br>abc)',
+      'xyz',
+      '&#32;<br>abc',
+      'xyz<br>abc'
+    );
     expectMerge(
       'Mirror: xyz + empty div then abc',
       'xyz',

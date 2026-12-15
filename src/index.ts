@@ -7,6 +7,7 @@ import { IconText } from '@codexteam/icons';
 import makeFragment from './utils/makeFragment';
 import isNodeVisuallyEmpty from './utils/isNodeVisuallyEmpty';
 import normalizeDivLines from './utils/normalizeDivLines';
+import normalizeCollapsedWhitespaceAroundSoftBreak from './utils/normalizeCollapsedWhitespaceAroundSoftBreak';
 
 import type {
   API,
@@ -263,10 +264,18 @@ export default class Paragraph {
     const fragment = makeFragment(data.text);
 
     /**
+     * Soft-break whitespace is not a visual line: drop leading `␠<br>` on the fragment
+     * and trailing `<br>␠` / `<br>\n` on the target so they match bare `<br>` glue.
+     */
+    normalizeCollapsedWhitespaceAroundSoftBreak(fragment);
+    normalizeCollapsedWhitespaceAroundSoftBreak(this._element);
+
+    /**
      * Line-glue merge: result = currentLines[0..n-2] + (currentLast + fragmentFirst) + fragmentLines[1..].
      * A single trailing <br> after content is not a visual line — strip one before gluing.
      * Examples:
      * - abc<br> + 'Next' -> abcNext
+     * - abc<br>␠ / abc<br>\n + 'Next' -> abcNext (same as abc<br>)
      * - abc<br><br> + 'Next' -> abc<br>Next
      * - <div>abc</div><br> + 'Next' -> <div>abcNext</div>
      */
