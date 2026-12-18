@@ -152,6 +152,12 @@ export default class Paragraph {
      */
     save(toolsContent: HTMLDivElement): ParagraphData;
     /**
+     * Remove keyup listener when the block is destroyed
+     *
+     * @public
+     */
+    destroy(): void;
+    /**
      * On paste callback fired from Editor.
      *
      * @param {HTMLPasteEvent} event - event with pasted data
