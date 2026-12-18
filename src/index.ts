@@ -6,6 +6,8 @@ import './index.css';
 import { IconText } from '@codexteam/icons';
 import makeFragment from './utils/makeFragment';
 import isNodeVisuallyEmpty from './utils/isNodeVisuallyEmpty';
+import normalizeDivLines from './utils/normalizeDivLines';
+import normalizeCollapsedWhitespaceAroundSoftBreak from './utils/normalizeCollapsedWhitespaceAroundSoftBreak';
 
 import type {
   API,
@@ -262,49 +264,31 @@ export default class Paragraph {
     const fragment = makeFragment(data.text);
 
     /**
-     * Remove trailing visually-empty <div>s so merge joins the last real line
-     * (like native contenteditable behavior when joining at the end of the last line).
-     * Example: <div>abc</div><div><br></div> + 'Next' -> <div>abcNext</div>
+     * Soft-break whitespace is not a visual line: drop leading `␠<br>` on the fragment
+     * and trailing `<br>␠` / `<br>\n` on the target so they match bare `<br>` glue.
      */
-    while (this._element.lastChild) {
-      const trailing = this._element.lastChild;
-      const isEmptyDiv = trailing.nodeType === Node.ELEMENT_NODE &&
-        (trailing as HTMLElement).tagName === 'DIV' &&
-        isNodeVisuallyEmpty(trailing as HTMLElement);
+    normalizeCollapsedWhitespaceAroundSoftBreak(fragment);
+    normalizeCollapsedWhitespaceAroundSoftBreak(this._element);
 
-      if (!isEmptyDiv) {
-        break;
-      }
+    /**
+     * Line-glue merge: result = currentLines[0..n-2] + (currentLast + fragmentFirst) + fragmentLines[1..].
+     * A single trailing <br> after content is not a visual line — strip one before gluing.
+     * Examples:
+     * - abc<br> + 'Next' -> abcNext
+     * - abc<br>␠ / abc<br>\n + 'Next' -> abcNext (same as abc<br>)
+     * - abc<br><br> + 'Next' -> abc<br>Next
+     * - <div>abc</div><br> + 'Next' -> <div>abcNext</div>
+     */
+    const trailing = this._element.lastChild;
 
+    if (trailing &&
+      trailing.nodeType === Node.ELEMENT_NODE &&
+      (trailing as HTMLElement).tagName === 'BR') {
       this._element.removeChild(trailing);
     }
 
     /**
-     * Remove a lone trailing <br> after an element node.
-     * A <br> after an element creates a visible empty line and should be replaced.
-     * Examples:
-     * - <div>abc</div><br> + 'Next' -> <div>abcNext</div>
-     * - abc<br><br> + 'Next' -> abc<br>Next
-     * Note: A single trailing <br> after text (abc<br>) renders no empty line, so we only
-     * remove when previousSibling is an element node.
-     */
-    const lastChild = this._element.lastChild;
-    const hasTrailingBrThatCreatesEmptyLine = lastChild &&
-      lastChild.nodeType === Node.ELEMENT_NODE &&
-      (lastChild as HTMLElement).tagName === 'BR' &&
-      lastChild.previousSibling &&
-      lastChild.previousSibling.nodeType === Node.ELEMENT_NODE;
-
-    if (hasTrailingBrThatCreatesEmptyLine && lastChild) {
-      this._element.removeChild(lastChild);
-    }
-
-    /**
-     * Append into the deepest last line <div>, so multi-line paragraphs stay valid.
-     * Examples:
-     * - <div>abc</div><div>def</div> + 'Next' -> <div>abc</div><div>defNext</div>
-     * - abc<div>def</div> + 'Next' -> abc<div>defNext</div>
-     * - plain "abc" + 'Next' -> abcNext (root append, same as before)
+     * Deepest last line <div>, or the root when there are no line divs.
      */
     let appendTarget: HTMLElement = this._element;
 
@@ -314,7 +298,62 @@ export default class Paragraph {
       appendTarget = appendTarget.lastChild as HTMLElement;
     }
 
-    appendTarget.appendChild(fragment);
+    const firstNode = fragment.firstChild;
+    const firstLineIsDiv = firstNode !== null &&
+      firstNode.nodeType === Node.ELEMENT_NODE &&
+      (firstNode as HTMLElement).tagName === 'DIV';
+
+    if (firstLineIsDiv) {
+      /**
+       * Fragment starts with a div-line: unwrap that line into the current last line,
+       * then append any remaining fragment lines onto the root.
+       * Examples:
+       * - xyz + <div>abc</div><div>def</div> -> xyzabc<div>def</div>
+       * - xyz + <div><br></div><div>abc</div> -> xyz<div>abc</div>
+       * - <div>xyz</div><div><br></div> + <div><br></div><div>abc</div> ->
+       *   <div>xyz</div><div><br></div><div>abc</div>
+       */
+      const firstLine = fragment.removeChild(firstNode) as HTMLElement;
+
+      if (!isNodeVisuallyEmpty(firstLine)) {
+        /**
+         * Clear placeholder content only inside an empty line <div>, never the root.
+         * Clearing the root would drop leftover empty <br> lines (P5: <br><br> + Next).
+         */
+        if (appendTarget !== this._element && isNodeVisuallyEmpty(appendTarget)) {
+          while (appendTarget.firstChild) {
+            appendTarget.removeChild(appendTarget.firstChild);
+          }
+        }
+
+        while (firstLine.firstChild) {
+          appendTarget.appendChild(firstLine.firstChild);
+        }
+      }
+
+      this._element.appendChild(fragment);
+    } else {
+      /**
+       * Text / inline / <br>-separated fragment: append into the deepest last line.
+       * Empty last line keeps its div and replaces the placeholder <br>.
+       * Leading <br> content appends as-is (empty first line glues without an extra div).
+       * Examples:
+       * - <div>abc</div><div>def</div> + 'Next' -> <div>abc</div><div>defNext</div>
+       * - <div><br></div><div>abc</div><div><br></div> + 'Next' ->
+       *   <div><br></div><div>abc</div><div>Next</div>
+       * - xyz + <br>abc -> xyz<br>abc
+       * - <br><br> + 'Next' -> <br>Next (do not clear the remaining root <br>)
+       */
+      if (fragment.firstChild &&
+        appendTarget !== this._element &&
+        isNodeVisuallyEmpty(appendTarget)) {
+        while (appendTarget.firstChild) {
+          appendTarget.removeChild(appendTarget.firstChild);
+        }
+      }
+
+      appendTarget.appendChild(fragment);
+    }
 
     this._element.normalize();
   }
@@ -343,8 +382,13 @@ export default class Paragraph {
    * @public
    */
   save(toolsContent: HTMLDivElement): ParagraphData {
+    /**
+     * Contenteditable may wrap soft breaks in <div>s; sanitize allows only <br>,
+     * so convert div-lines first or save/merge would collapse them to one line.
+     * Example: <div>abc</div><div>def</div> -> abc<br>def
+     */
     return {
-      text: toolsContent.innerHTML,
+      text: normalizeDivLines(toolsContent),
     };
   }
 

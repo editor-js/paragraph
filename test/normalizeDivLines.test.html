@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>normalizeDivLines / save() Tests</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f5f5f5;
+    }
+    .test-result {
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 4px;
+    }
+    .test-result.pass {
+      background: #d4edda;
+      color: #155724;
+    }
+    .test-result.fail {
+      background: #f8d7da;
+      color: #721c24;
+    }
+    .test-container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #333;
+    }
+    .summary {
+      margin-top: 20px;
+      padding: 15px;
+      background: #e9ecef;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="test-container">
+    <h1>normalizeDivLines / save() Tests</h1>
+    <div id="results"></div>
+    <div id="summary" class="summary"></div>
+  </div>
+
+  <script type="module">
+    import Paragraph from '../dist/paragraph.mjs';
+
+    const resultsDiv = document.getElementById('results');
+    const summaryDiv = document.getElementById('summary');
+    let passCount = 0;
+    let failCount = 0;
+
+    function createMockApi() {
+      return {
+        styles: {
+          block: 'ce-block'
+        },
+        i18n: {
+          t: (key) => key
+        }
+      };
+    }
+
+    function reportTest(name, passed, actual, expected) {
+      const result = document.createElement('div');
+      result.className = `test-result ${passed ? 'pass' : 'fail'}`;
+      result.innerHTML = `
+        <strong>${passed ? '✓' : '✗'} ${name}</strong>
+        ${!passed ? `<br><small>Expected: ${expected}<br>Actual: ${actual}</small>` : ''}
+      `;
+      resultsDiv.appendChild(result);
+
+      if (passed) {
+        passCount++;
+      } else {
+        failCount++;
+      }
+    }
+
+    function runTest(name, testFn) {
+      try {
+        testFn();
+      } catch (e) {
+        reportTest(name, false, e.message, 'No error');
+      }
+    }
+
+    /**
+     * Build a paragraph with the given HTML and return save().text
+     */
+    function saveHtml(html) {
+      const paragraph = new Paragraph({
+        data: { text: html },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const element = paragraph.render();
+      document.body.appendChild(element);
+
+      const saved = paragraph.save(element);
+
+      document.body.removeChild(element);
+
+      return saved.text;
+    }
+
+    function expectSave(name, html, expected) {
+      runTest(name, () => {
+        const actual = saveHtml(html);
+
+        reportTest(name, actual === expected, actual, expected);
+      });
+    }
+
+    /* normalizeDivLines via save() */
+    expectSave(
+      'consecutive div-lines',
+      '<div>abc</div><div>def</div>',
+      'abc<br>def'
+    );
+    expectSave(
+      'leading text then div-line',
+      'xyz<div>abc</div>',
+      'xyz<br>abc'
+    );
+    expectSave(
+      'empty div-line between content',
+      '<div>abc</div><div><br></div><div>def</div>',
+      'abc<br><br>def'
+    );
+    expectSave(
+      'trailing empty div-line',
+      '<div>abc</div><div><br></div>',
+      'abc<br><br>'
+    );
+    expectSave(
+      'inline markup inside div-line',
+      '<div><b>a</b>c</div><div>def</div>',
+      '<b>a</b>c<br>def'
+    );
+    expectSave(
+      'nested wrapper div with sibling lines',
+      '<div><div>abc</div><div>def</div></div>',
+      'abc<br>def'
+    );
+    expectSave(
+      'plain text unchanged',
+      'abc',
+      'abc'
+    );
+    expectSave(
+      'existing br-separated lines unchanged',
+      'abc<br>def',
+      'abc<br>def'
+    );
+    expectSave(
+      'single empty div-line',
+      '<div><br></div>',
+      ''
+    );
+    expectSave(
+      'no extra trailing br on two content lines',
+      '<div>abc</div><div>def</div>',
+      'abc<br>def'
+    );
+
+    /**
+     * After save normalizes next to abc<br>def, merge into <div>xyz</div>:
+     * fragment is br-separated, so appends into last line → <div>xyzabc<br>def</div>
+     * (same visual lines as unwrapping div-lines: xyzabc then def)
+     */
+    runTest('composition: div previous + saved sibling div-lines', () => {
+      const previous = new Paragraph({
+        data: { text: '<div>xyz</div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+      const next = new Paragraph({
+        data: { text: '<div>abc</div><div>def</div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const prevEl = previous.render();
+      const nextEl = next.render();
+      document.body.appendChild(prevEl);
+      document.body.appendChild(nextEl);
+
+      previous.merge(next.save(nextEl));
+
+      const actual = prevEl.innerHTML;
+
+      document.body.removeChild(prevEl);
+      document.body.removeChild(nextEl);
+
+      reportTest(
+        'composition: div previous + saved sibling div-lines',
+        actual === '<div>xyzabc<br>def</div>',
+        actual,
+        '<div>xyzabc<br>def</div>'
+      );
+    });
+
+    runTest('composition: plain previous + saved sibling div-lines', () => {
+      const previous = new Paragraph({
+        data: { text: 'xyz' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+      const next = new Paragraph({
+        data: { text: '<div>abc</div><div>def</div>' },
+        config: {},
+        api: createMockApi(),
+        readOnly: false
+      });
+
+      const prevEl = previous.render();
+      const nextEl = next.render();
+      document.body.appendChild(prevEl);
+      document.body.appendChild(nextEl);
+
+      previous.merge(next.save(nextEl));
+
+      const actual = prevEl.innerHTML;
+
+      document.body.removeChild(prevEl);
+      document.body.removeChild(nextEl);
+
+      reportTest(
+        'composition: plain previous + saved sibling div-lines',
+        actual === 'xyzabc<br>def',
+        actual,
+        'xyzabc<br>def'
+      );
+    });
+
+    setTimeout(() => {
+      summaryDiv.innerHTML = `
+        <div>Total Tests: ${passCount + failCount}</div>
+        <div style="color: #155724;">Passed: ${passCount}</div>
+        ${failCount > 0 ? `<div style="color: #721c24;">Failed: ${failCount}</div>` : ''}
+      `;
+
+      if (failCount === 0) {
+        console.log('✓ All tests passed!');
+      } else {
+        console.error(`✗ ${failCount} test(s) failed`);
+      }
+    }, 100);
+  </script>
+</body>
+</html>
