@@ -128,9 +128,9 @@
     }
 
     /* Backspace-side: plain fragment "Next" */
-    expectMerge('P1: trailing <br> after text', 'abc<br>', 'Next', 'abcNext');
-    expectMerge('P2: trailing <br><br>', 'abc<br><br>', 'Next', 'abc<br>Next');
-    expectMerge('P5: two empty br-lines', '<br><br>', 'Next block', '<br>Next block');
+    expectMerge('trailing <br> after text', 'abc<br>', 'Next', 'abcNext');
+    expectMerge('trailing <br><br>', 'abc<br><br>', 'Next', 'abc<br>Next');
+    expectMerge('two empty br-lines', '<br><br>', 'Next block', '<br>Next block');
     expectMerge('Single empty br-block', '<br>', 'Next', 'Next');
     expectMerge(
       'Trailing collapsed space after soft br (abc<br>␠)',
@@ -151,13 +151,13 @@
       'abc<br>&nbsp;Next'
     );
     expectMerge(
-      'P9: sibling div lines',
+      'sibling div lines',
       '<div>abc</div><div>def</div>',
       'Next',
       '<div>abc</div><div>defNext</div>'
     );
     expectMerge(
-      'P13: trailing empty div-line',
+      'trailing empty div-line',
       '<div><br></div><div>abc</div><div><br></div>',
       'Next',
       '<div><br></div><div>abc</div><div>Next</div>'

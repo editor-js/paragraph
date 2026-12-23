@@ -318,7 +318,7 @@ export default class Paragraph {
       if (!isNodeVisuallyEmpty(firstLine)) {
         /**
          * Clear placeholder content only inside an empty line <div>, never the root.
-         * Clearing the root would drop leftover empty <br> lines (P5: <br><br> + Next).
+         * Clearing the root would drop leftover empty <br> lines (<br><br> + Next).
          */
         if (appendTarget !== this._element && isNodeVisuallyEmpty(appendTarget)) {
           while (appendTarget.firstChild) {
