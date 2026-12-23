@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.10
 
 ### Fixed
 - `merge()` uses line-glue semantics: join the last current line with the first fragment line (unwrap a leading div-line; strip a single trailing `<br>` that is not a line; keep empty last lines and `<br>`-separated fragment lines)
