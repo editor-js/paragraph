@@ -17,8 +17,10 @@ function startServer() {
     const server = http.createServer((req, res) => {
       let filePath;
 
-      if (req.url === '/' || req.url === '/test/merge.test.html') {
+      if (req.url === '/' || req.url === '/test/' || req.url === '/test') {
         filePath = path.join(__dirname, 'merge.test.html');
+      } else if (req.url.startsWith('/test/')) {
+        filePath = path.join(__dirname, req.url.slice('/test/'.length));
       } else {
         filePath = path.join(__dirname, '..', req.url);
       }
@@ -49,36 +51,47 @@ function startServer() {
   });
 }
 
-async function runTests() {
-  console.log('Starting test runner...\n');
+/**
+ * Discover HTML test pages under test/
+ *
+ * @returns {string[]}
+ */
+function listTestPages() {
+  return fs.readdirSync(__dirname)
+    .filter((name) => name.endsWith('.test.html'))
+    .sort();
+}
 
-  const server = await startServer();
-
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
-  });
-
+/**
+ * Run one test HTML page and return pass/fail details
+ *
+ * @param {import('puppeteer').Browser} browser
+ * @param {string} pageName
+ */
+async function runTestPage(browser, pageName) {
   const page = await browser.newPage();
 
   page.on('console', (msg) => {
     const text = msg.text();
     if (text.includes('✓') || text.includes('✗') || text.includes('test')) {
-      console.log(text);
+      console.log(`[${pageName}] ${text}`);
     }
   });
 
   page.on('pageerror', (error) => {
-    console.error('Page error:', error.message);
+    console.error(`[${pageName}] Page error:`, error.message);
   });
 
   try {
-    await page.goto(`http://localhost:${PORT}/test/merge.test.html`, {
+    await page.goto(`http://localhost:${PORT}/test/${pageName}`, {
       waitUntil: 'networkidle0',
       timeout: 10000
     });
 
-    await page.waitForSelector('#summary', { timeout: 5000 });
+    await page.waitForFunction(() => {
+      const summary = document.getElementById('summary');
+      return summary && summary.textContent.includes('Total Tests:');
+    }, { timeout: 5000 });
 
     const results = await page.evaluate(() => {
       const summary = document.getElementById('summary').textContent;
@@ -91,27 +104,56 @@ async function runTests() {
       return { summary, tests };
     });
 
+    return results;
+  } finally {
+    await page.close();
+  }
+}
+
+async function runTests() {
+  console.log('Starting test runner...\n');
+
+  const server = await startServer();
+  const testPages = listTestPages();
+
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox']
+  });
+
+  let failedCount = 0;
+
+  try {
+    for (const pageName of testPages) {
+      console.log('\n' + '='.repeat(60));
+      console.log(`SUITE: ${pageName}`);
+      console.log('='.repeat(60) + '\n');
+
+      const results = await runTestPage(browser, pageName);
+
+      results.tests.forEach((test) => {
+        const status = test.passed ? '✓' : '✗';
+        const color = test.passed ? '\x1b[32m' : '\x1b[31m';
+        console.log(`${color}${status}\x1b[0m ${test.text.split('\n')[0]}`);
+      });
+
+      console.log('\n' + results.summary.trim().replace(/\s+/g, ' '));
+
+      failedCount += results.tests.filter((t) => !t.passed).length;
+    }
+
     console.log('\n' + '='.repeat(60));
-    console.log('TEST RESULTS');
+    if (failedCount === 0) {
+      console.log('✓ All test suites passed!');
+    } else {
+      console.error(`✗ ${failedCount} test(s) failed`);
+    }
     console.log('='.repeat(60) + '\n');
-
-    results.tests.forEach((test, index) => {
-      const status = test.passed ? '✓' : '✗';
-      const color = test.passed ? '\x1b[32m' : '\x1b[31m';
-      console.log(`${color}${status}\x1b[0m ${test.text.split('\n')[0]}`);
-    });
-
-    console.log('\n' + '='.repeat(60));
-    console.log(results.summary.trim().replace(/\s+/g, ' '));
-    console.log('='.repeat(60) + '\n');
-
-    const failedTests = results.tests.filter(t => !t.passed);
-    const exitCode = failedTests.length > 0 ? 1 : 0;
 
     await browser.close();
     server.close();
 
-    process.exit(exitCode);
+    process.exit(failedCount > 0 ? 1 : 0);
   } catch (error) {
     console.error('Error running tests:', error);
     await browser.close();
